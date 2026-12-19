@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Autorizar acesso — PULSO</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f1217;color:#e8edf5;font:16px system-ui,sans-serif}
+.box{width:min(420px,92vw);background:#181f28;border:1px solid #2a3442;border-radius:18px;padding:24px;box-shadow:0 0 30px #2563eb33}
+h1{font-size:20px;margin:0 0 6px}p{color:#9aa7b8;line-height:1.45}input{width:100%;box-sizing:border-box;margin:6px 0;padding:12px;border-radius:10px;border:1px solid #2a3442;background:#0f1217;color:#fff;font-size:16px}
+button{width:100%;padding:13px;border-radius:12px;border:0;font-size:16px;font-weight:600;margin-top:10px;cursor:pointer}
+.ok{background:#2563eb;color:#fff}.no{background:transparent;color:#e8edf5;border:1px solid #2a3442}.err{color:#fb7185}
+ul{color:#cbd5e1;padding-left:20px}
+</style></head><body><div class="box" id="box"><p>Carregando…</p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+(function () {
+  var box = document.getElementById('box'), q = new URLSearchParams(location.search), cfg = window.PULSO_CONFIG;
+  var client = q.get('client_id'), redir = q.get('redirect_uri'), chal = q.get('code_challenge'), state = q.get('state') || '';
+  var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  function el(t, a, kids) { var e = document.createElement(t); Object.keys(a || {}).forEach(function (k) { if (k === 'text') e.textContent = a[k]; else e.setAttribute(k, a[k]); }); (kids || []).forEach(function (c) { e.append(c); }); return e; }
+  function show() { box.replaceChildren.apply(box, arguments); }
+  function back(params) { var u = new URL(redir); Object.keys(params).forEach(function (k) { u.searchParams.set(k, params[k]); }); if (state) u.searchParams.set('state', state); location.href = u.toString(); }
+  function fail(m) { show(el('h1', { text: 'Não foi possível autorizar' }), el('p', { class: 'err', text: m })); }
+  if (!client || !redir || !chal || q.get('response_type') !== 'code' || (q.get('code_challenge_method') || 'S256') !== 'S256') return fail('Pedido de autorização inválido.');
+  function login(msg) {
+    var em = el('input', { type: 'email', placeholder: 'E-mail', autocomplete: 'username' }), pw = el('input', { type: 'password', placeholder: 'Senha', autocomplete: 'current-password' }), er = el('p', { class: 'err', text: msg || '' });
+    var go = el('button', { class: 'ok', type: 'button', text: 'Entrar' });
+    go.onclick = async function () { var r = await sb.auth.signInWithPassword({ email: em.value.trim(), password: pw.value }); if (r.error) return login('E-mail ou senha incorretos.'); consent(); };
+    show(el('h1', { text: 'Entre no PULSO' }), el('p', { text: 'Para autorizar a IA, entre na sua conta PULSO.' }), em, pw, er, go);
+  }
+  async function consent() {
+    var s = await sb.auth.getSession(); if (!s.data.session) return login();
+    var r = await sb.rpc('pulso_oauth_info', { p_client: client, p_redirect: redir });
+    if (r.error) return fail('Aplicativo não reconhecido ou endereço de retorno inválido.');
+    var allow = el('button', { class: 'ok', type: 'button', text: 'Permitir' }), deny = el('button', { class: 'no', type: 'button', text: 'Negar' });
+    allow.onclick = async function () { allow.disabled = true; var a = await sb.rpc('pulso_oauth_approve', { p_client: client, p_redirect: redir, p_challenge: chal }); if (a.error) return fail('Falha ao autorizar. Tente de novo.'); back({ code: a.data }); };
+    deny.onclick = function () { back({ error: 'access_denied' }); };
+    show(el('h1', { text: 'Permitir acesso ao PULSO?' }), el('p', { text: '"' + r.data + '" quer acessar a conta ' + s.data.session.user.email + '.' }),
+      el('ul', {}, [el('li', { text: 'Lançar receitas, despesas e ajustes de saldo' }), el('li', { text: 'Registrar refeições, água e presença na academia' }), el('li', { text: 'Pedir exclusão (você confirma no app antes de apagar)' })]),
+      allow, deny, el('p', { text: 'Você pode revogar o acesso em Outros › MCP Universal.' }));
+  }
+  consent();
+})();
+</script></body></html>

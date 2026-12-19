@@ -1,0 +1,4 @@
+PULSO - vida pessoal, rotina e finanças (app separado do AulaFácil).
+- Código: pulso/www (PWA). Banco: pulso/supabase/schema.sql (tabelas pulso_*, mesmo projeto Supabase).
+- Web: pulso/scripts/sync-web.sh copia para www (site em /pulso/).
+- APK: workflow "PULSO - Gerar APK" (GitHub Actions) roda quando algo em pulso/ muda; baixe em Artifacts.

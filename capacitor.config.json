@@ -1,0 +1,6 @@
+{
+  "appId": "br.com.pulso.vida",
+  "appName": "PULSO",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}
