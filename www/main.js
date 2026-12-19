@@ -97,6 +97,14 @@ function init() {
 window.addEventListener('unhandledrejection', function (e) { var r = e.reason; if (r && r.message && r.message !== 'x') console.warn(r); });
 window.addEventListener('error', function (e) { console.warn(e.message); });
 
+
+/* mede o menu inferior para posicionar o botão flutuante acima dele */
+(function () {
+  function fit() { var n = document.querySelector('.bnav'); if (!n) return; var r = n.getBoundingClientRect(); var h = Math.max(0, window.innerHeight - r.top); if (h > 20 && h < 240) document.documentElement.style.setProperty('--navh', Math.round(h) + 'px'); }
+  window.addEventListener('resize', fit); window.addEventListener('orientationchange', fit);
+  setInterval(fit, 1000); document.addEventListener('DOMContentLoaded', function () { setTimeout(fit, 300); });
+})();
+
 /* ---------- puxar para atualizar ---------- */
 (function () {
   var y0 = null, dy = 0, busy = false, el = null, TH = 70;
