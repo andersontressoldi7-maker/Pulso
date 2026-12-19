@@ -17,7 +17,7 @@ export default {
     if (p === "/oauth/authorize") return Response.redirect(origin + "/autorizar.html" + url.search, 302);
     if (p === "/mcp" || p === "/oauth/register" || p === "/oauth/token") {
       const target = FN + (p === "/mcp" ? "" : p);
-      return fetch(new Request(target, request));
+      const r = new Request(target, request); r.headers.set("x-public-origin", origin); return fetch(r);
     }
     return env.ASSETS.fetch(request);
   },

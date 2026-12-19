@@ -6,7 +6,7 @@ const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, mcp-session-id, mcp-protocol-version", "Access-Control-Allow-Methods": "POST, GET, DELETE, OPTIONS" };
 
 const PUBLIC = "https://pulso.andersontressoldi7.workers.dev";
-const RM = `Bearer resource_metadata="${PUBLIC}/.well-known/oauth-protected-resource"`;
+const rm = (req: Request) => `Bearer resource_metadata="${req.headers.get("x-public-origin") || PUBLIC}/.well-known/oauth-protected-resource"`;
 const hex = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const norm = (s: string) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const hoje = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -164,9 +164,9 @@ Deno.serve(async (req) => {
   const o = await oauth(req, path); if (o) return o;
   if (req.method !== "POST") return J({ error: "Use POST (MCP sobre HTTP)." }, 405);
   const m = (req.headers.get("authorization") || "").match(/^Bearer\s+(pulso_[a-f0-9]{64})$/);
-  if (!m) return J({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Token ausente ou inválido." } }, 401, { "WWW-Authenticate": RM });
+  if (!m) return J({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Token ausente ou inválido." } }, 401, { "WWW-Authenticate": rm(req) });
   const { data: tk } = await sb.from("pulso_tokens").select("id,user_id").eq("token_hash", await hex(m[1])).maybeSingle();
-  if (!tk) return J({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Token inválido ou revogado." } }, 401, { "WWW-Authenticate": RM });
+  if (!tk) return J({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Token inválido ou revogado." } }, 401, { "WWW-Authenticate": rm(req) });
   let body: any; try { body = await req.json(); } catch { return J({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON inválido" } }, 400); }
   const uid = tk.user_id as string;
   const one = async (r: any) => {
