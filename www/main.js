@@ -96,5 +96,30 @@ function init() {
 }
 window.addEventListener('unhandledrejection', function (e) { var r = e.reason; if (r && r.message && r.message !== 'x') console.warn(r); });
 window.addEventListener('error', function (e) { console.warn(e.message); });
+
+/* ---------- puxar para atualizar ---------- */
+(function () {
+  var y0 = null, dy = 0, busy = false, el = null, TH = 70;
+  function ind() { if (!el) { el = document.createElement('div'); el.className = 'ptr'; el.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>'; document.body.append(el); } return el; }
+  function reset() { var e = ind(); e.style.transition = 'transform .2s,opacity .2s'; e.style.transform = 'translateY(-60px)'; e.style.opacity = '0'; e.classList.remove('spin'); }
+  document.addEventListener('touchstart', function (e) {
+    if (busy || e.touches.length !== 1 || (window.scrollY || document.documentElement.scrollTop) > 0 || document.querySelector('.sheet-bg')) { y0 = null; return; }
+    var t = e.target; while (t && t !== document.body) { if (t.scrollTop > 0) { y0 = null; return; } t = t.parentElement; }
+    y0 = e.touches[0].clientY; dy = 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (y0 === null || busy) return; dy = e.touches[0].clientY - y0;
+    if (dy <= 0) { reset(); return; }
+    var e2 = ind(), p = Math.min(dy * 0.5, 90); e2.style.transition = 'none'; e2.style.opacity = String(Math.min(1, p / 40)); e2.style.transform = 'translateY(' + (p - 20) + 'px) rotate(' + (p * 4) + 'deg)';
+  }, { passive: true });
+  document.addEventListener('touchend', async function () {
+    if (y0 === null || busy) return; var go = dy * 0.5 >= TH * 0.6; y0 = null;
+    if (!go) { reset(); return; }
+    busy = true; var e = ind(); e.style.transition = 'transform .15s'; e.style.transform = 'translateY(60px)'; e.style.opacity = '1'; e.classList.add('spin');
+    try { await P.load(); P.cacheSave(); if (!document.querySelector('.sheet-bg')) P.renderApp(true); P.toast('Atualizado.'); }
+    catch (x) { P.toast('Sem conexão. Tente de novo.'); }
+    busy = false; reset();
+  }, { passive: true });
+})();
 document.addEventListener('DOMContentLoaded', init);
 })();

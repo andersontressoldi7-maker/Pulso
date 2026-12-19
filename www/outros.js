@@ -121,13 +121,13 @@ P.catsModal = function () {
 /* ---------- turnos ---------- */
 P.shiftsModal = function () {
   var form = function (s, paint) {
-    P.sheet(s ? 'Editar turno' : 'Novo turno', [{ k: 'name', label: 'Nome', value: s ? s.name : '', req: 1, max: 30 }, { k: 'from', label: 'Começa às', type: 'time', value: s ? s.from_time : '12:00', req: 1, hint: 'O turno vale até o próximo começar. É usado para sugerir o turno ao registrar uma refeição.' }],
-      async function (v) { var row = { name: v.name, from_time: v.from }; if (s) await P.upd('shifts', s, row); else await P.add('shifts', row); if (paint) paint(); },
+    P.sheet(s ? 'Editar turno' : 'Novo turno', [{ k: 'name', label: 'Nome', value: s ? s.name : '', req: 1, max: 30 }, { k: 'icon', label: 'Ícone', type: 'icon', icons: ['sun', 'sunset', 'moon', 'coffee', 'food', 'apple', 'drop', 'flame', 'heart', 'bolt', 'star', 'bed', 'clock'], value: s ? (s.icon || 'clock') : 'clock' }, { k: 'from', label: 'Começa às', type: 'time', value: s ? s.from_time : '12:00', req: 1, hint: 'O turno vale até o próximo começar. É usado para sugerir o turno ao registrar uma refeição.' }],
+      async function (v) { var row = { name: v.name, from_time: v.from, icon: v.icon || 'clock' }; if (s) await P.upd('shifts', s, row); else await P.add('shifts', row); if (paint) paint(); },
       { extra: s ? P.delBtn('Excluir o turno "' + s.name + '"?', function () { return P.del('shifts', s); }) : null });
   };
   P.panel('Turnos das refeições', function (paint) {
     var list = S.shifts.slice().sort(function (a, b) { return a.from_time.localeCompare(b.from_time); });
-    return h('div', {}, list.length ? h('div', { class: 'pkglist' }, list.map(function (s) { return P.row('clock', s.name, 'a partir das ' + s.from_time, function () { form(s, paint); }); })) : h('p', { class: 'empty' }, 'Nenhum turno.'),
+    return h('div', {}, list.length ? h('div', { class: 'pkglist' }, list.map(function (s) { return P.row(s.icon || 'clock', s.name, 'a partir das ' + s.from_time, function () { form(s, paint); }); })) : h('p', { class: 'empty' }, 'Nenhum turno.'),
       h('div', { class: 'actions' }, h('button', { class: 'btn grad', type: 'button', onclick: function () { form(null, paint); } }, P.ico('plus', 18), 'Novo turno')));
   });
 };

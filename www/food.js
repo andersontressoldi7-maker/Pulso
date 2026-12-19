@@ -34,11 +34,16 @@ P.views.food = function () {
     P.bar(kc / pr.kcal_goal * 100, kc > pr.kcal_goal ? 'amber' : ''), h('small', { class: 'muted' }, kc > pr.kcal_goal ? 'Meta de calorias ultrapassada em ' + P.n0(kc - pr.kcal_goal) + ' kcal' : 'Faltam ' + P.n0(pr.kcal_goal - kc) + ' kcal para a meta')));
   var shifts = S.shifts.slice().sort(function (a, b) { return a.from_time.localeCompare(b.from_time); }), names = shifts.map(function (s) { return s.name; });
   ms.forEach(function (x) { if (x.shift && names.indexOf(x.shift) < 0) names.push(x.shift); });
+  var meta = {}; shifts.forEach(function (s, i) { meta[s.name] = { icon: s.icon || 'clock', from: s.from_time, next: (shifts[i + 1] || {}).from_time }; });
   names.forEach(function (n) {
-    var arr = ms.filter(function (x) { return x.shift === n; });
-    var c = P.card('', h('div', { class: 'ch' }, h('div', { class: 'grow' }, h('b', {}, n), h('small', { class: 'muted' }, arr.length ? P.n0(sum(arr, 'kcal')) + ' kcal · ' + P.n0(sum(arr, 'protein')) + ' g proteína' : 'Nada registrado')),
-      h('button', { class: 'ib', type: 'button', 'aria-label': 'Adicionar em ' + n, onclick: function () { P.mealForm(null, n); } }, P.ico('plus', 18))));
-    arr.forEach(function (x) { c.append(h('button', { class: 'lrow', type: 'button', onclick: function () { P.mealForm(x); } }, h('span', { class: 'ltx' }, h('b', {}, x.descr || 'Refeição'), h('small', { class: 'muted' }, P.n0(x.protein) + ' g proteína')), h('span', {}, P.n0(x.kcal) + ' kcal'))); });
+    var arr = ms.filter(function (x) { return x.shift === n; }), m = meta[n] || { icon: 'food' };
+    var c = P.card('shcard', h('div', { class: 'shhead' },
+      h('span', { class: 'shic sh-' + (m.icon || 'clock') }, P.ico(m.icon || 'clock', 22)),
+      h('div', { class: 'grow' }, h('b', { class: 'shname' }, n), h('small', { class: 'muted' }, m.from ? (m.next ? m.from + ' – ' + m.next : 'a partir das ' + m.from) : 'Outras refeições')),
+      h('button', { class: 'ib', type: 'button', 'aria-label': 'Adicionar em ' + n, onclick: function () { P.mealForm(null, n); } }, P.ico('plus', 18))),
+      h('div', { class: 'shpills' }, h('span', { class: 'pill kc' }, P.n0(sum(arr, 'kcal')) + ' kcal'), h('span', { class: 'pill pt' }, P.n0(sum(arr, 'protein')) + ' g proteína')));
+    if (!arr.length) c.append(h('p', { class: 'empty small' }, 'Nada registrado neste período.'));
+    arr.forEach(function (x) { c.append(h('button', { class: 'mrow', type: 'button', onclick: function () { P.mealForm(x); } }, h('span', { class: 'mtx' }, h('b', {}, x.descr || 'Refeição'), h('small', { class: 'muted' }, P.n0(x.protein) + ' g proteína')), h('span', { class: 'mkc' }, P.n0(x.kcal), h('small', {}, 'kcal')))); });
     root.append(c);
   });
   root.append(h('div', { class: 'actions' }, h('button', { class: 'btn grad wide', type: 'button', onclick: function () { P.mealForm(null); } }, P.ico('plus', 18), 'Registrar refeição')));

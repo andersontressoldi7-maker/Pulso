@@ -62,6 +62,8 @@ var I = {
   coin: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1 0-2-.5-2.5-1.5', 'M12 6.5V8', 'M12 16v1.5'],
   shield: ['M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'], plug: ['M9 3v5', 'M15 3v5', 'M6 8h12v3a6 6 0 0 1-12 0z', 'M12 17v4'], out: ['M9 4H5v16h4', 'M16 8l4 4-4 4', 'M20 12H9'],
   eye: ['M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'], star: ['M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z'],
+  sunset: ['M7 16a5 5 0 0 1 10 0', 'M2 16h20', 'M12 4v3', 'M4.5 9l1.8 1.8', 'M19.5 9l-1.8 1.8', 'M6 20h12'], coffee: ['M5 8h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z', 'M16 9h2a2 2 0 0 1 0 4h-2', 'M8 3v2', 'M12 3v2'],
+  apple: ['M12 7c-3-2-7 0-7 5 0 4 3 8 5 8 1 0 1.5-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8 0-5-4-7-7-5z', 'M12 7c0-2 1-3 3-4'],
   shop: ['M4 9l1-5h14l1 5', 'M5 9v11h14V9', 'M9 20v-6h6v6'], car: ['M5 16V11l2-5h10l2 5v5', 'M3 16h18', 'M7.5 19h.01', 'M16.5 19h.01'], heart: ['M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z']
 };
 P.ICONS = Object.keys(I);
@@ -129,7 +131,7 @@ P.seed = async function () {
     var c = DEF_CATS[i], par = await P.add('cats', { name: c[0], kind: c[1] });
     if (c[2].length) await P.addMany('cats', c[2].map(function (n) { return { name: n, kind: c[1], parent_id: par.id }; }));
   }
-  await P.addMany('shifts', [{ name: 'Manhã', from_time: '05:00' }, { name: 'Tarde', from_time: '12:00' }, { name: 'Noite', from_time: '18:00' }]);
+  await P.addMany('shifts', [{ name: 'Manhã', from_time: '05:00', icon: 'sun' }, { name: 'Tarde', from_time: '12:00', icon: 'sunset' }, { name: 'Noite', from_time: '18:00', icon: 'moon' }]);
 };
 P.shiftFor = function (hhmm) {
   var arr = S.shifts.slice().sort(function (a, b) { return a.from_time.localeCompare(b.from_time); });
@@ -184,7 +186,7 @@ P.sheet = function (title, fields, onSave, o) {
       el.getValue = function () { return sel.slice().sort(); };
     } else if (f.type === 'icon') {
       var cur = f.value || 'check';
-      el = h('div', { class: 'iconpick' }, ['check', 'gym', 'brief', 'book', 'food', 'drop', 'moon', 'sun', 'flame', 'heart', 'car', 'bed', 'bolt', 'star'].map(function (n) {
+      el = h('div', { class: 'iconpick' }, (f.icons || ['check', 'gym', 'brief', 'book', 'food', 'drop', 'moon', 'sun', 'flame', 'heart', 'car', 'bed', 'bolt', 'star']).map(function (n) {
         var b = h('button', { type: 'button', class: 'ic' + (n === cur ? ' on' : ''), onclick: function () { cur = n; Array.prototype.forEach.call(el.children, function (c) { c.classList.remove('on'); }); b.classList.add('on'); } }, P.ico(n, 20));
         return b;
       }));
