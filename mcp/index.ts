@@ -63,6 +63,12 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { data: { type: "string" }, status: { type: "string", enum: ["presente", "anulado"] }, obs: { type: "string" } }, required: ["status"] } },
   { name: "solicitar_exclusao_pendente", description: "Solicita exclusão de um lançamento (use o id devolvido ao registrar). Nada é apagado: fica pendente (e fora dos relatórios) até o usuário confirmar no app.",
     inputSchema: { type: "object", properties: { entidade: { type: "string", enum: ["lancamento"] }, id: { type: "string" }, motivo: { type: "string" } }, required: ["entidade", "id"] } },
+  { name: "listar_registros", description: "Lista registros de um dia com seus IDs (para editar ou pedir exclusão). Padrão: hoje, até 20 itens.",
+    inputSchema: { type: "object", properties: { entidade: { type: "string", enum: ["lancamento", "refeicao", "agua"] }, data: { type: "string" }, limite: { type: "number" } }, required: ["entidade"] } },
+  { name: "editar_lancamento", description: "Edita uma receita/despesa existente (use listar_registros para achar o id). Só os campos enviados mudam; não cria registro novo.",
+    inputSchema: { type: "object", properties: { id: { type: "string" }, valor: { type: "number" }, tipo: { type: "string", enum: ["despesa", "receita"] }, categoria: { type: "string" }, descricao: { type: "string" }, data: { type: "string" } }, required: ["id"] } },
+  { name: "editar_refeicao", description: "Edita uma refeição existente (use listar_registros para achar o id). Só os campos enviados mudam; não cria registro novo.",
+    inputSchema: { type: "object", properties: { id: { type: "string" }, turno: { type: "string" }, calorias: { type: "number" }, proteinas: { type: "number" }, descricao: { type: "string" }, data: { type: "string" } }, required: ["id"] } },
 ];
 
 async function chamar(uid: string, nome: string, a: any): Promise<string> {
@@ -92,15 +98,15 @@ async function chamar(uid: string, nome: string, a: any): Promise<string> {
         const { data: sh } = await sb.from("pulso_shifts").select("name,from_time").eq("user_id", uid).order("from_time");
         const hm = agoraHM(); const ok = (sh || []).filter((s) => s.from_time <= hm); turno = ok.length ? ok[ok.length - 1].name : ((sh || []).slice(-1)[0]?.name || "Refeição");
       }
-      const { error } = await sb.from("pulso_meals").insert({ user_id: uid, date: data(a.data), shift: turno.slice(0, 30), kcal, protein: num(a.proteinas) || 0, descr: String(a.descricao || "").slice(0, 200), origin: "mcp" });
+      const { data: ins, error } = await sb.from("pulso_meals").insert({ user_id: uid, date: data(a.data), shift: turno.slice(0, 30), kcal, protein: num(a.proteinas) || 0, descr: String(a.descricao || "").slice(0, 200), origin: "mcp" }).select("id").single();
       if (error) throw new Error(error.message);
-      return `Refeição registrada (${turno}): ${a.descricao} — ${kcal} kcal.`;
+      return `Refeição registrada (${turno}): ${a.descricao} — ${kcal} kcal. [id ${ins.id}]`;
     }
     case "registrar_agua": {
       const ml = Math.round(num(a.ml)); if (!(ml > 0) || ml > 10000) throw new Error("ml deve estar entre 1 e 10000.");
-      const { error } = await sb.from("pulso_water").insert({ user_id: uid, date: data(a.data), ml });
+      const { data: ins, error } = await sb.from("pulso_water").insert({ user_id: uid, date: data(a.data), ml }).select("id").single();
       if (error) throw new Error(error.message);
-      return `${ml} ml de água registrados.`;
+      return `${ml} ml de água registrados. [id ${ins.id}]`;
     }
     case "marcar_presenca_academia": {
       if (!["presente", "anulado"].includes(a.status)) throw new Error("status deve ser 'presente' ou 'anulado'.");
@@ -108,6 +114,45 @@ async function chamar(uid: string, nome: string, a: any): Promise<string> {
       const { error } = await sb.from("pulso_gym").upsert({ user_id: uid, date: d, status: a.status, obs: String(a.obs || "").slice(0, 200) }, { onConflict: "user_id,date" });
       if (error) throw new Error(error.message);
       return `Academia ${d}: ${a.status}.`;
+    }
+    case "listar_registros": {
+      const d = data(a.data), lim = Math.min(Math.max(Math.round(num(a.limite)) || 20, 1), 50);
+      const tab = a.entidade === "lancamento" ? "pulso_tx" : a.entidade === "refeicao" ? "pulso_meals" : a.entidade === "agua" ? "pulso_water" : "";
+      if (!tab) throw new Error("entidade deve ser lancamento, refeicao ou agua.");
+      const { data: rows, error } = await sb.from(tab).select("*").eq("user_id", uid).eq("date", d).order("created_at", { ascending: false }).limit(lim);
+      if (error) throw new Error(error.message);
+      if (!rows || !rows.length) return `Nenhum registro de ${a.entidade} em ${d}.`;
+      return rows.map((r: any) => a.entidade === "lancamento" ? `${r.id} | ${r.type} ${brl(Number(r.amount))} | ${r.note || "-"} | ${r.status}` : a.entidade === "refeicao" ? `${r.id} | ${r.shift} | ${r.descr || "-"} | ${r.kcal} kcal | ${r.protein} g prot` : `${r.id} | ${r.ml} ml`).join("\n");
+    }
+    case "editar_lancamento": {
+      const { data: cur } = await sb.from("pulso_tx").select("*").eq("user_id", uid).eq("id", a.id).maybeSingle();
+      if (!cur) throw new Error("Lançamento não encontrado.");
+      if (cur.type !== "receita" && cur.type !== "despesa") throw new Error("Só receitas e despesas podem ser editadas por aqui.");
+      const patch: Record<string, unknown> = {};
+      const tipo = a.tipo ? String(a.tipo).toLowerCase() : cur.type;
+      if (tipo !== "receita" && tipo !== "despesa") throw new Error("tipo deve ser 'despesa' ou 'receita'.");
+      if (a.tipo) patch.type = tipo;
+      if (a.valor !== undefined) { const v = num(a.valor); if (!(v > 0)) throw new Error("valor deve ser maior que zero."); patch.amount = v; }
+      if (a.data) patch.date = data(a.data);
+      if (a.descricao !== undefined) patch.note = String(a.descricao).slice(0, 200);
+      if (a.categoria) patch.category_id = await categoria(uid, a.categoria, tipo as any);
+      if (!Object.keys(patch).length) throw new Error("Nenhum campo para alterar.");
+      const { error } = await sb.from("pulso_tx").update(patch).eq("user_id", uid).eq("id", a.id);
+      if (error) throw new Error(error.message);
+      return "Lançamento atualizado (nenhum registro novo foi criado).";
+    }
+    case "editar_refeicao": {
+      const patch: Record<string, unknown> = {};
+      if (a.turno) patch.shift = String(a.turno).slice(0, 30);
+      if (a.calorias !== undefined) { const k = num(a.calorias); if (!(k >= 0)) throw new Error("calorias inválidas."); patch.kcal = k; }
+      if (a.proteinas !== undefined) { const p = num(a.proteinas); if (!(p >= 0)) throw new Error("proteinas inválidas."); patch.protein = p; }
+      if (a.descricao !== undefined) patch.descr = String(a.descricao).slice(0, 200);
+      if (a.data) patch.date = data(a.data);
+      if (!Object.keys(patch).length) throw new Error("Nenhum campo para alterar.");
+      const { data: r, error } = await sb.from("pulso_meals").update(patch).eq("user_id", uid).eq("id", a.id).select("id").maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!r) throw new Error("Refeição não encontrada.");
+      return "Refeição atualizada (nenhum registro novo foi criado).";
     }
     case "solicitar_exclusao_pendente": {
       if (a.entidade !== "lancamento") throw new Error("Por ora só 'lancamento' aceita exclusão pendente.");
