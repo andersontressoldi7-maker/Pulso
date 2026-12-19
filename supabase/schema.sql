@@ -143,3 +143,7 @@ create table if not exists public.pulso_cycles (
 alter table public.pulso_cycles enable row level security;
 create policy own_pulso_cycles on public.pulso_cycles for all using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 -- índices: veja a lista aplicada no banco (user_id + data nas tabelas de lançamentos, refeições, água, treino, tarefas, rotina, status de contas, chaves estrangeiras).
+
+-- parcelas: janela de meses em que a conta existe
+alter table public.pulso_bills add column if not exists start_month text check (start_month is null or start_month ~ '^[0-9]{4}-[0-9]{2}$');
+alter table public.pulso_bills add column if not exists end_month text check (end_month is null or end_month ~ '^[0-9]{4}-[0-9]{2}$');

@@ -74,11 +74,13 @@ P.billForm = function (b, after) {
     { k: 'amount', label: 'Valor padrão (R$)', type: 'number', value: b ? String(b.amount).replace('.', ',') : '', req: 1, hint: 'Dá para mudar o valor e o dia em cada mês, direto no Início.' },
     { k: 'day', label: 'Dia do mês', type: 'number', value: b ? String(b.day) : '5', req: 1 },
     { k: 'cat', label: 'Categoria', type: 'combo', options: P.catOpts(null, false), value: b && b.category_id ? P.catName(b.category_id) : '', ph: 'Digite ou escolha' },
+    { k: 'sm', label: 'Primeiro mês (opcional, AAAA-MM)', value: b && b.start_month || '', ph: '2026-12', hint: 'Para parcelas: em branco = sempre existiu.' },
+    { k: 'em', label: 'Último mês (opcional, AAAA-MM)', value: b && b.end_month || '', ph: '2028-11', hint: 'Depois deste mês a conta deixa de aparecer.' },
     { k: 'active', label: 'Situação', type: 'select', options: [['1', 'Ativa (aparece todo mês)'], ['0', 'Pausada']], value: b && !b.active ? '0' : '1' }],
     async function (v) {
       var cid = v.cat_id || null;
       if (!cid && v.cat) { var nm = v.cat.split('→').pop().trim().slice(0, 40), ex = S.cats.find(function (c) { return P.norm(c.name) === P.norm(nm); }); cid = ex ? ex.id : (await P.add('cats', { name: nm, kind: v.kind === 'salario' ? 'receita' : 'despesa' })).id; }
-      var row = { name: v.name, kind: v.kind, amount: P.num(v.amount), day: Math.max(1, Math.min(31, parseInt(v.day, 10) || 1)), category_id: cid, active: v.active === '1' };
+      var row = { name: v.name, kind: v.kind, amount: P.num(v.amount), day: Math.max(1, Math.min(31, parseInt(v.day, 10) || 1)), category_id: cid, active: v.active === '1', start_month: /^\d{4}-\d{2}$/.test(v.sm || '') ? v.sm : null, end_month: /^\d{4}-\d{2}$/.test(v.em || '') ? v.em : null };
       if (b) await P.upd('bills', b, row); else await P.add('bills', row);
       if (after) after();
     }, { extra: b ? P.delBtn('Excluir "' + b.name + '"? O histórico de pagamento dela some, mas os lançamentos ficam.', function () { return P.del('bills', b); }) : null });
@@ -87,7 +89,7 @@ P.billsModal = function () {
   P.panel('Contas e salários', function (paint) {
     var list = S.bills.slice().sort(function (a, b) { return a.day - b.day; });
     return h('div', {}, h('p', { class: 'muted' }, 'Salários (ex.: 2 vezes por mês) e contas fixas. Valor e dia podem mudar em cada mês.'),
-      list.length ? P.pager('bills-list', list, function (b) { return P.row(b.kind === 'salario' ? 'coin' : 'wallet', b.name, 'dia ' + b.day + ' · ' + P.brl(Number(b.amount)) + (b.active ? '' : ' · pausada'), function () { P.billForm(b, paint); }); }, { size: 7 }) : h('p', { class: 'empty' }, 'Nenhuma conta ainda.'),
+      list.length ? P.pager('bills-list', list, function (b) { return P.row(b.kind === 'salario' ? 'coin' : 'wallet', b.name, 'dia ' + b.day + ' · ' + P.brl(Number(b.amount)) + (b.end_month ? ' · até ' + b.end_month : '') + (b.active ? '' : ' · pausada'), function () { P.billForm(b, paint); }); }, { size: 7 }) : h('p', { class: 'empty' }, 'Nenhuma conta ainda.'),
       h('div', { class: 'actions' }, h('button', { class: 'btn grad', type: 'button', onclick: function () { P.billForm(null, paint); } }, P.ico('plus', 18), 'Nova conta ou salário')));
   });
 };

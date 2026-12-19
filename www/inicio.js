@@ -4,7 +4,7 @@ var P = window.P, h = P.h, S = P.S;
 
 /* ---------- contas e salários do mês ---------- */
 P.billsFor = function (m) {
-  return S.bills.filter(function (b) { return b.active; }).map(function (b) {
+  return S.bills.filter(function (b) { return b.active && (!b.start_month || b.start_month <= m) && (!b.end_month || b.end_month >= m); }).map(function (b) {
     var st = S.bst.find(function (x) { return x.bill_id === b.id && x.month === m; }) || null;
     var day = Math.min(P.daysIn(m), (st && st.day) || b.day);
     return { bill: b, st: st, amount: st && st.amount != null ? Number(st.amount) : Number(b.amount), day: day, paid: !!(st && st.status === 'pago') };

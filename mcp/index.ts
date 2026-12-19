@@ -49,6 +49,14 @@ async function lancar(uid: string, a: any, origem: string, conflito = false) {
   return { id: row.id, status, texto: `${tipo === "receita" ? "Receita" : "Despesa"} ${brl(valor)} em ${d}${a.categoria ? " (" + a.categoria + ")" : ""}${status === "revisar" ? " — possível duplicidade, ficou na fila de revisão" : ""} [id ${row.id}]` };
 }
 
+const mes = (m?: string) => { if (!m) return hoje().slice(0, 7); if (!/^\d{4}-\d{2}$/.test(m)) throw new Error("Mês inválido; use AAAA-MM."); return m; };
+const addMes = (m: string, n: number) => { const [y, mo] = m.split("-").map(Number); const t = y * 12 + (mo - 1) + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`; };
+const dia = (v: unknown) => { const n = Math.round(num(v)); if (!(n >= 1 && n <= 31)) throw new Error("dia deve ser de 1 a 31."); return n; };
+const DS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const hora = (h: string) => { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(h || "")) throw new Error("hora deve ser HH:MM."); return h; };
+const dias = (d: any) => { if (d == null) return [0, 1, 2, 3, 4, 5, 6]; if (!Array.isArray(d) || !d.length || d.some((x) => !Number.isInteger(x) || x < 0 || x > 6)) throw new Error("dias: lista de 0 (domingo) a 6 (sábado)."); return [...new Set(d as number[])].sort(); };
+const janela = (b: any) => (b.start_month || b.end_month) ? ` · ${b.start_month || "…"} a ${b.end_month || "…"}` : "";
+
 const TOOLS = [
   { name: "registrar_lancamento_rapido", description: "Registra uma receita ou despesa no PULSO. Categoria por nome (use 'Pai → Sub' para subcategoria); se não existir, é criada.",
     inputSchema: { type: "object", properties: { valor: { type: "number" }, tipo: { type: "string", enum: ["despesa", "receita"] }, categoria: { type: "string" }, descricao: { type: "string" }, data: { type: "string", description: "AAAA-MM-DD (padrão: hoje)" }, origem: { type: "string" } }, required: ["valor", "tipo"] } },
@@ -69,6 +77,26 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { id: { type: "string" }, valor: { type: "number" }, tipo: { type: "string", enum: ["despesa", "receita"] }, categoria: { type: "string" }, descricao: { type: "string" }, data: { type: "string" } }, required: ["id"] } },
   { name: "editar_refeicao", description: "Edita uma refeição existente (use listar_registros para achar o id). Só os campos enviados mudam; não cria registro novo.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, turno: { type: "string" }, calorias: { type: "number" }, proteinas: { type: "number" }, descricao: { type: "string" }, data: { type: "string" } }, required: ["id"] } },
+  { name: "cadastrar_conta_fixa", description: "Cadastra conta fixa mensal, salário/recebimento ou parcela. tipo 'conta' (padrão) ou 'salario'. Para parcelas informe parcelas_total e parcela_atual (número da parcela do mês atual; padrão 1) ou mes_inicio/mes_fim (AAAA-MM). Categoria por nome ('Pai → Sub'; criada se não existir). Devolve o id.",
+    inputSchema: { type: "object", properties: { nome: { type: "string" }, valor: { type: "number" }, dia: { type: "number", description: "dia do mês do vencimento/recebimento" }, tipo: { type: "string", enum: ["conta", "salario"] }, categoria: { type: "string" }, parcelas_total: { type: "number" }, parcela_atual: { type: "number" }, mes_inicio: { type: "string" }, mes_fim: { type: "string" } }, required: ["nome", "valor", "dia"] } },
+  { name: "listar_contas_fixas", description: "Lista contas fixas, salários e parcelas com ids, valor, dia e janela de meses.",
+    inputSchema: { type: "object", properties: {} } },
+  { name: "editar_conta_fixa", description: "Edita uma conta fixa (id de listar_contas_fixas). Só os campos enviados mudam. ativa=false pausa a conta.",
+    inputSchema: { type: "object", properties: { id: { type: "string" }, nome: { type: "string" }, valor: { type: "number" }, dia: { type: "number" }, categoria: { type: "string" }, ativa: { type: "boolean" }, mes_inicio: { type: "string" }, mes_fim: { type: "string" } }, required: ["id"] } },
+  { name: "ajustar_conta_no_mes", description: "Muda o valor e/ou o dia de uma conta fixa só em um mês (ex.: ônibus com 50 a mais em dezembro). Não altera o valor padrão.",
+    inputSchema: { type: "object", properties: { id: { type: "string" }, mes: { type: "string", description: "AAAA-MM (padrão: mês atual)" }, valor: { type: "number" }, dia: { type: "number" } }, required: ["id"] } },
+  { name: "marcar_conta_paga", description: "Marca uma conta fixa/salário como pago(a)/recebido(a) em um mês, gerando o lançamento. pago=false desfaz.",
+    inputSchema: { type: "object", properties: { id: { type: "string" }, mes: { type: "string" }, pago: { type: "boolean" }, data: { type: "string" } }, required: ["id"] } },
+  { name: "cadastrar_ciclo_salario", description: "Cria um ciclo de salário (período do mês que cada salário precisa cobrir), ex.: dia 15 ao dia 29. conta_id opcional liga ao salário (id de listar_contas_fixas).",
+    inputSchema: { type: "object", properties: { nome: { type: "string" }, dia_inicio: { type: "number" }, dia_fim: { type: "number" }, conta_id: { type: "string" } }, required: ["nome", "dia_inicio", "dia_fim"] } },
+  { name: "listar_ciclos", description: "Lista os ciclos de salário.", inputSchema: { type: "object", properties: {} } },
+  { name: "cadastrar_rotina", description: "Cadastra um item da rotina diária. hora HH:MM; dias 0=domingo..6=sábado (padrão todos); icone opcional (check, sun, moon, gym, brief, book, food, drop, flame, heart, car, bed, bolt, star).",
+    inputSchema: { type: "object", properties: { titulo: { type: "string" }, hora: { type: "string" }, dias: { type: "array", items: { type: "number" } }, icone: { type: "string" }, nota: { type: "string" } }, required: ["titulo", "hora"] } },
+  { name: "listar_rotina", description: "Lista os itens da rotina com ids, hora e dias.", inputSchema: { type: "object", properties: {} } },
+  { name: "editar_rotina", description: "Edita um item da rotina (id de listar_rotina). Só os campos enviados mudam.",
+    inputSchema: { type: "object", properties: { id: { type: "string" }, titulo: { type: "string" }, hora: { type: "string" }, dias: { type: "array", items: { type: "number" } }, icone: { type: "string" }, nota: { type: "string" } }, required: ["id"] } },
+  { name: "resumo_financeiro_mes", description: "Resumo do mês: saldo REAL (só o que foi confirmado) e saldo ESTIMADO (real + contas e salários ainda não confirmados), com a lista de contas do mês e o status de cada uma (pago/pendente). Use marcar_conta_paga para confirmar.",
+    inputSchema: { type: "object", properties: { mes: { type: "string", description: "AAAA-MM (padrão: mês atual)" } } } },
 ];
 
 async function chamar(uid: string, nome: string, a: any): Promise<string> {
@@ -154,6 +182,94 @@ async function chamar(uid: string, nome: string, a: any): Promise<string> {
       if (!r) throw new Error("Refeição não encontrada.");
       return "Refeição atualizada (nenhum registro novo foi criado).";
     }
+    case "cadastrar_conta_fixa": {
+      const tipo = a.tipo === "salario" ? "salario" : "conta"; const valor = num(a.valor); if (!(valor > 0)) throw new Error("valor deve ser maior que zero.");
+      if (!a.nome) throw new Error("nome obrigatório.");
+      let sm: string | null = a.mes_inicio ? mes(a.mes_inicio) : null, em: string | null = a.mes_fim ? mes(a.mes_fim) : null;
+      if (a.parcelas_total) { const tot = Math.round(num(a.parcelas_total)), atual = Math.round(num(a.parcela_atual || 1)); if (!(tot >= 1 && atual >= 1 && atual <= tot)) throw new Error("parcelas inválidas."); sm = addMes(hoje().slice(0, 7), -(atual - 1)); em = addMes(sm, tot - 1); }
+      const cid = await categoria(uid, a.categoria, tipo === "salario" ? "receita" : "despesa");
+      const { data: r, error } = await sb.from("pulso_bills").insert({ user_id: uid, name: String(a.nome).slice(0, 60), amount: valor, kind: tipo, day: dia(a.dia), category_id: cid, start_month: sm, end_month: em }).select().single();
+      if (error) throw new Error(error.message);
+      return `${tipo === "salario" ? "Salário" : "Conta"} "${r.name}" ${brl(valor)} dia ${r.day}${janela(r)} cadastrado(a) [id ${r.id}]`;
+    }
+    case "listar_contas_fixas": {
+      const { data: r, error } = await sb.from("pulso_bills").select("*").eq("user_id", uid).order("day"); if (error) throw new Error(error.message);
+      const { data: cats } = await sb.from("pulso_categories").select("id,name").eq("user_id", uid); const cn = new Map((cats || []).map((x: any) => [x.id, x.name]));
+      return (r || []).map((b: any) => `${b.id} | ${b.kind === "salario" ? "salário" : "conta"} | ${b.name} | ${brl(Number(b.amount))} | dia ${b.day}${janela(b)} | ${cn.get(b.category_id) || "sem categoria"}${b.active ? "" : " | pausada"}`).join("\n") || "Nenhuma conta fixa.";
+    }
+    case "editar_conta_fixa": {
+      const p: any = {};
+      if (a.nome) p.name = String(a.nome).slice(0, 60); if (a.valor != null) { const v = num(a.valor); if (!(v > 0)) throw new Error("valor inválido."); p.amount = v; }
+      if (a.dia != null) p.day = dia(a.dia); if (typeof a.ativa === "boolean") p.active = a.ativa;
+      if (a.mes_inicio != null) p.start_month = a.mes_inicio ? mes(a.mes_inicio) : null; if (a.mes_fim != null) p.end_month = a.mes_fim ? mes(a.mes_fim) : null;
+      if (a.categoria) { const { data: b0 } = await sb.from("pulso_bills").select("kind").eq("user_id", uid).eq("id", a.id).maybeSingle(); p.category_id = await categoria(uid, a.categoria, b0?.kind === "salario" ? "receita" : "despesa"); }
+      if (!Object.keys(p).length) throw new Error("Nenhum campo para alterar.");
+      const { data: r, error } = await sb.from("pulso_bills").update(p).eq("user_id", uid).eq("id", a.id).select("id").maybeSingle();
+      if (error) throw new Error(error.message); if (!r) throw new Error("Conta não encontrada.");
+      return "Conta atualizada (nenhuma nova foi criada).";
+    }
+    case "ajustar_conta_no_mes": {
+      const m = mes(a.mes); const p: any = {}; if (a.valor != null) { const v = num(a.valor); if (!(v >= 0)) throw new Error("valor inválido."); p.amount = v; } if (a.dia != null) p.day = dia(a.dia);
+      if (!Object.keys(p).length) throw new Error("Informe valor e/ou dia.");
+      const { data: b } = await sb.from("pulso_bills").select("id").eq("user_id", uid).eq("id", a.id).maybeSingle(); if (!b) throw new Error("Conta não encontrada.");
+      const { error } = await sb.from("pulso_bill_status").upsert({ user_id: uid, bill_id: a.id, month: m, ...p }, { onConflict: "bill_id,month" }); if (error) throw new Error(error.message);
+      return `Ajustado só em ${m}${p.amount != null ? ": " + brl(p.amount) : ""}${p.day ? ", dia " + p.day : ""}.`;
+    }
+    case "marcar_conta_paga": {
+      const m = mes(a.mes), pago = a.pago !== false;
+      const { data: b } = await sb.from("pulso_bills").select("*").eq("user_id", uid).eq("id", a.id).maybeSingle(); if (!b) throw new Error("Conta não encontrada.");
+      const { data: st } = await sb.from("pulso_bill_status").select("*").eq("user_id", uid).eq("bill_id", a.id).eq("month", m).maybeSingle();
+      if (pago) {
+        if (st?.status === "pago") return "Já estava marcada como paga neste mês.";
+        const valor = st?.amount != null ? Number(st.amount) : Number(b.amount), d = a.data ? data(a.data) : (m === hoje().slice(0, 7) ? hoje() : `${m}-${String(Math.min(st?.day || b.day, 28)).padStart(2, "0")}`);
+        const { error: e1 } = await sb.from("pulso_tx").insert({ user_id: uid, date: d, amount: valor, type: b.kind === "salario" ? "receita" : "despesa", category_id: b.category_id, note: b.name, origin: "bill", bill_id: b.id, status: "ok" }); if (e1) throw new Error(e1.message);
+        const { error: e2 } = await sb.from("pulso_bill_status").upsert({ user_id: uid, bill_id: b.id, month: m, status: "pago", paid_on: d }, { onConflict: "bill_id,month" }); if (e2) throw new Error(e2.message);
+        return `"${b.name}" marcada como ${b.kind === "salario" ? "recebida" : "paga"} em ${d} (${brl(valor)}).`;
+      }
+      const { data: ts } = await sb.from("pulso_tx").select("id,date").eq("user_id", uid).eq("bill_id", b.id).eq("origin", "bill");
+      for (const t of (ts || []).filter((t: any) => String(t.date).slice(0, 7) === m)) await sb.from("pulso_tx").delete().eq("user_id", uid).eq("id", t.id);
+      await sb.from("pulso_bill_status").upsert({ user_id: uid, bill_id: b.id, month: m, status: "pendente", paid_on: null }, { onConflict: "bill_id,month" });
+      return `"${b.name}" voltou para pendente em ${m}.`;
+    }
+    case "cadastrar_ciclo_salario": {
+      const { data: r, error } = await sb.from("pulso_cycles").insert({ user_id: uid, name: String(a.nome).slice(0, 40), start_day: dia(a.dia_inicio), end_day: dia(a.dia_fim), bill_id: a.conta_id || null }).select().single();
+      if (error) throw new Error(error.message); return `Ciclo "${r.name}" do dia ${r.start_day} ao ${r.end_day} criado [id ${r.id}]`;
+    }
+    case "listar_ciclos": {
+      const { data: r, error } = await sb.from("pulso_cycles").select("*").eq("user_id", uid).order("start_day"); if (error) throw new Error(error.message);
+      return (r || []).map((c: any) => `${c.id} | ${c.name} | dia ${c.start_day} ao ${c.end_day}`).join("\n") || "Nenhum ciclo.";
+    }
+    case "cadastrar_rotina": {
+      if (!a.titulo) throw new Error("titulo obrigatório.");
+      const { data: r, error } = await sb.from("pulso_routine").insert({ user_id: uid, title: String(a.titulo).slice(0, 60), note: String(a.nota || "").slice(0, 120), icon: a.icone || "check", time: hora(a.hora), days: dias(a.dias) }).select().single();
+      if (error) throw new Error(error.message); return `Rotina "${r.title}" às ${r.time} (${r.days.map((d: number) => DS[d]).join(", ")}) cadastrada [id ${r.id}]`;
+    }
+    case "listar_rotina": {
+      const { data: r, error } = await sb.from("pulso_routine").select("*").eq("user_id", uid).order("time"); if (error) throw new Error(error.message);
+      return (r || []).map((x: any) => `${x.id} | ${x.time} | ${x.title}${x.note ? " (" + x.note + ")" : ""} | ${x.days.map((d: number) => DS[d]).join(",")}`).join("\n") || "Rotina vazia.";
+    }
+    case "editar_rotina": {
+      const p: any = {}; if (a.titulo) p.title = String(a.titulo).slice(0, 60); if (a.hora) p.time = hora(a.hora); if (a.dias) p.days = dias(a.dias); if (a.icone) p.icon = a.icone; if (a.nota != null) p.note = String(a.nota).slice(0, 120);
+      if (!Object.keys(p).length) throw new Error("Nenhum campo para alterar.");
+      const { data: r, error } = await sb.from("pulso_routine").update(p).eq("user_id", uid).eq("id", a.id).select("id").maybeSingle();
+      if (error) throw new Error(error.message); if (!r) throw new Error("Item da rotina não encontrado."); return "Rotina atualizada.";
+    }
+    case "resumo_financeiro_mes": {
+      const m = mes(a.mes);
+      const [{ data: bs }, { data: sts }, { data: txs }] = await Promise.all([
+        sb.from("pulso_bills").select("*").eq("user_id", uid).eq("active", true),
+        sb.from("pulso_bill_status").select("*").eq("user_id", uid).eq("month", m),
+        sb.from("pulso_tx").select("type,amount,date,status").eq("user_id", uid).gte("date", m + "-01").lte("date", m + "-31").neq("status", "exclusao_pendente")]);
+      let rec = 0, desp = 0, aj = 0; for (const t of txs || []) { const v = Number(t.amount); if (t.type === "receita") rec += v; else if (t.type === "despesa") desp += v; else if (t.type === "ajuste") aj += v; }
+      const linhas: string[] = []; let pr = 0, pd = 0;
+      for (const b of (bs || []).filter((b: any) => (!b.start_month || b.start_month <= m) && (!b.end_month || b.end_month >= m)).sort((x: any, y: any) => x.day - y.day)) {
+        const st = (sts || []).find((s: any) => s.bill_id === b.id), v = st?.amount != null ? Number(st.amount) : Number(b.amount), pago = st?.status === "pago", d = st?.day || b.day;
+        if (!pago) { if (b.kind === "salario") pr += v; else pd += v; }
+        linhas.push(`${b.id} | dia ${d} | ${b.name} | ${b.kind === "salario" ? "+" : "−"}${brl(v)} | ${pago ? "CONFIRMADO" : "pendente"}`);
+      }
+      const real = rec - desp + aj, est = real + pr - pd;
+      return `Mês ${m}\nSaldo real (confirmado): ${brl(real)}  [receitas ${brl(rec)} − despesas ${brl(desp)}]\nA receber (pendente): ${brl(pr)} | A pagar (pendente): ${brl(pd)}\nSaldo estimado: ${brl(est)}\n\nContas do mês:\n` + (linhas.join("\n") || "nenhuma");
+    }
     case "solicitar_exclusao_pendente": {
       if (a.entidade !== "lancamento") throw new Error("Por ora só 'lancamento' aceita exclusão pendente.");
       const { data: r, error } = await sb.from("pulso_tx").update({ status: "exclusao_pendente", reason: String(a.motivo || "").slice(0, 200) }).eq("user_id", uid).eq("id", a.id).select("id").maybeSingle();
@@ -216,7 +332,7 @@ Deno.serve(async (req) => {
   const uid = tk.user_id as string;
   const one = async (r: any) => {
     const id = r.id ?? null;
-    if (r.method === "initialize") return { jsonrpc: "2.0", id, result: { protocolVersion: r.params?.protocolVersion || "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "pulso-mcp", version: "1.0.0" } } };
+    if (r.method === "initialize") return { jsonrpc: "2.0", id, result: { protocolVersion: r.params?.protocolVersion || "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "pulso-mcp", version: "1.2.0" } } };
     if (r.method === "ping") return { jsonrpc: "2.0", id, result: {} };
     if (r.method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
     if (r.method === "tools/call") {
