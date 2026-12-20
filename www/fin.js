@@ -188,14 +188,15 @@ P.views.fin = function () {
   root.append(P.dnav(P.monthLabel(m).split(' de ')[0], P.monthLabel(m).split(' de ')[1], function () { st.month = P.addMonths(m, -1); P.renderApp(); }, function () { st.month = P.addMonths(m, 1); P.renderApp(); }, function () { st.month = P.monthOf(P.today()); P.renderApp(); }));
   root.append(P.viewChips(m, rg));
   root.append(h('div', { class: 'actrow' }, [['receita', 'plus', 'Receita', function () { P.txForm(null, 'receita'); }], ['despesa', 'wallet', 'Despesa', function () { P.txForm(null, 'despesa'); }], ['lote', 'list', 'Em massa', function () { P.bulk(); }]].map(function (a) { return h('button', { class: 'actbtn ' + a[0], type: 'button', onclick: a[3] }, P.ico(a[1], 20), h('span', {}, a[2])); })));
-  root.append(P.acc('r-fin', 'Resultados: ' + rg.label + ' (Expandir)', sign(f.projRes) + ' projetado', function () { return P.finResults(m, f); }));
+  root.append(P.balToggle(f));
+  var fv = P.fv(f);
+  root.append(P.acc('r-fin', 'Resultados: ' + rg.label + ' (Expandir)', sign(fv.res) + ' ' + fv.tag, function () { return P.finResults(m, f); }));
   var c = P.card('hero');
-  c.append(h('small', { class: 'muted' }, 'Resumo · ' + rg.label + (st.fview && st.fview !== 'mes' ? ' (' + rg.from.split('-').reverse().slice(0, 2).join('/') + ' a ' + rg.to.split('-').reverse().slice(0, 2).join('/') + ')' : '')), h('div', { class: 'big' }, P.brl(f.saldo)), h('small', { class: 'muted' }, 'saldo real agora (só o confirmado)'),
-    (f.pRec || f.pDesp) ? h('div', { class: 'estbox' }, h('small', { class: 'muted' }, 'Saldo estimado'), h('div', { class: 'estv ' + (f.projSaldo >= 0 ? 'pos' : 'neg') }, P.brl(f.projSaldo)), h('span', { class: 'tag warn' }, 'A confirmar: ' + (f.pRec ? '+' + P.brl(f.pRec) : '') + (f.pRec && f.pDesp ? ' / ' : '') + (f.pDesp ? '−' + P.brl(f.pDesp) : ''))) : null);
+  c.append(h('small', { class: 'muted' }, 'Resumo · ' + rg.label + (st.fview && st.fview !== 'mes' ? ' (' + rg.from.split('-').reverse().slice(0, 2).join('/') + ' a ' + rg.to.split('-').reverse().slice(0, 2).join('/') + ')' : '')), h('div', { class: 'big ' + (fv.saldo >= 0 ? '' : 'neg') }, P.brl(fv.saldo), h('span', { class: 'tag ' + (fv.est ? 'warn' : 'ok') }, 'Saldo ' + fv.tag)), h('small', { class: 'muted' }, fv.est ? 'real ' + P.brl(f.saldo) + ' + a confirmar' : 'só o confirmado (estimado: ' + P.brl(f.projSaldo) + ')'));
   if (f.salary) c.append(P.card('inner', h('div', { class: 'ch' }, h('b', {}, 'Salário: ' + f.salary.name), h('span', { class: 'tag ' + (f.salary.paid ? 'ok' : 'warn') }, f.salary.paid ? 'Recebido' : 'A receber')), h('div', { class: 'grid3' }, P.stat('Salário', P.brl(f.salary.amount)), P.stat('Gasto no ciclo', P.brl(f.desp + f.pDesp)), P.stat('Sobra do salário', sign(f.salary.left), f.salary.left >= 0 ? 'pos' : 'neg')), P.bar(f.salary.amount ? (f.desp + f.pDesp) / f.salary.amount * 100 : 0, f.salary.left < 0 ? 'red' : '')));
-  var pct = f.rec ? Math.min(100, f.desp / f.rec * 100) : (f.desp ? 100 : 0);
-  c.append(h('div', { class: 'grid3' }, P.stat('Receitas', P.brl(f.rec), 'pos'), P.stat('Despesas', P.brl(f.desp), 'neg'), P.stat('Resultado', sign(f.rec - f.desp), f.rec - f.desp >= 0 ? 'pos' : 'neg')),
-    P.bar(pct, pct > 90 ? 'red' : ''), h('small', { class: 'muted' }, f.rec ? Math.round(pct) + '% da receita do mês já gasta' : 'Sem receitas lançadas neste mês'));
+  var pct = fv.rec ? Math.min(100, fv.desp / fv.rec * 100) : (fv.desp ? 100 : 0);
+  c.append(h('div', { class: 'grid3' }, P.stat('Receitas (' + fv.tag + ')', P.brl(fv.rec), 'pos'), P.stat('Despesas (' + fv.tag + ')', P.brl(fv.desp), 'neg'), P.stat('Resultado (' + fv.tag + ')', sign(fv.res), fv.res >= 0 ? 'pos' : 'neg')),
+    P.bar(pct, pct > 90 ? 'red' : ''), h('small', { class: 'muted' }, fv.rec ? Math.round(pct) + '% da receita (' + fv.tag + ') gasta' : 'Sem receitas lançadas neste mês'));
   root.append(c);
   var ok = f.projRes >= 0;
   root.append(P.card('', h('div', { class: 'ch' }, h('div', {}, h('b', {}, 'Projeção: ' + rg.label), h('small', { class: 'muted' }, 'Com o que ainda está pendente em contas e salários neste período'))),

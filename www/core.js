@@ -127,6 +127,18 @@ P.expand = function (list) {
   });
   return out;
 };
+/* qual saldo conta: real (só confirmado) ou estimado (inclui o que está a confirmar) */
+P.balMode = function () { var v = P.st.balmode; if (!v) { try { v = localStorage.getItem('pulso_balmode') || ''; } catch (e) { v = ''; } } return v === 'real' ? 'real' : 'estimado'; };
+P.fv = function (f) {
+  var est = P.balMode() === 'estimado', rec = est ? f.rec + f.pRec : f.rec, desp = est ? f.desp + f.pDesp : f.desp;
+  return { est: est, tag: est ? 'estimado' : 'real', rec: rec, desp: desp, res: rec - desp, saldo: est ? f.projSaldo : f.saldo };
+};
+P.balToggle = function (f) {
+  var cur = P.balMode(), pend = f && (f.pRec || f.pDesp);
+  var chip = function (id, label) { return h('button', { class: 'chip' + (cur === id ? ' on' : ''), type: 'button', onclick: function () { P.st.balmode = id; try { localStorage.setItem('pulso_balmode', id); } catch (e) { /* ok */ } P.renderApp(true); } }, label); };
+  return h('div', { class: 'balsw' }, h('div', { class: 'chips' }, h('small', { class: 'muted' }, 'Mostrar valores:'), chip('real', 'Real'), chip('estimado', 'Estimado')),
+    h('small', { class: 'muted' }, cur === 'real' ? 'Real: só o que já foi pago ou recebido.' : 'Estimado: real + contas e salários ainda a confirmar' + (pend ? ' (' + (f.pRec ? '+' + P.brl(f.pRec) : '') + (f.pRec && f.pDesp ? ' / ' : '') + (f.pDesp ? '−' + P.brl(f.pDesp) : '') + ').' : '.')));
+};
 P.catLevel = function () { var v = P.st.catlvl; if (!v) { try { v = Number(localStorage.getItem('pulso_catlvl')) || 0; } catch (e) { v = 0; } } return v || 1; };
 P.catPath = function (id, lvl) { var c = P.cat(id); if (!c) return 'Sem categoria'; var arr = [], g = 0; while (c && g++ < 8) { arr.unshift(c.name); c = c.parent_id && P.cat(c.parent_id); } return arr.slice(0, lvl).join(' → '); };
 P.catToggle = function () {
