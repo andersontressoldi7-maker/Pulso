@@ -140,10 +140,11 @@ P.inicioResults = function (day, m) {
   w.append(h('div', { class: 'grid2' }, P.stat('Saldo livre', P.brl(f.saldo), f.saldo >= 0 ? 'pos' : 'neg'), P.stat('Projeção do mês', (f.projRes >= 0 ? '+' : '−') + P.brl(Math.abs(f.projRes)), f.projRes >= 0 ? 'pos' : 'neg'),
     P.stat('Receitas do mês', P.brl(f.rec), 'pos'), P.stat('Despesas do mês', P.brl(f.desp), 'neg'), P.stat('Cofrinho', P.brl(f.cofrinho)), P.stat('Contas a pagar', P.brl(f.pDesp))));
   /* pizza: gastos por categoria */
-  var by = {}; P.txv().forEach(function (t) { if (t.type === 'despesa' && P.monthOf(t.date) === m) { var top = t.category_id ? P.catTop(t.category_id) : null, k = top ? top.name : 'Sem categoria'; by[k] = (by[k] || 0) + Number(t.amount); } });
+  var by = {}; P.txv().forEach(function (t) { if (t.type === 'despesa' && P.monthOf(t.date) === m) { var k = t.category_id ? P.catPath(t.category_id, P.catLevel()) : 'Sem categoria'; by[k] = (by[k] || 0) + Number(t.amount); } });
   var items = Object.keys(by).map(function (k) { return { label: k, value: by[k] }; }).sort(function (a, b) { return b.value - a.value; });
-  if (items.length > 6) { var rest = items.slice(5).reduce(function (a, x) { return a + x.value; }, 0); items = items.slice(0, 5).concat([{ label: 'Outras', value: rest }]); }
-  w.append(h('h4', {}, 'Para onde foi o dinheiro'), P.pie(items, { center: P.brl(f.desp), sub: 'gastos', fmt: function (v) { return P.brl(v); } }));
+  var keepN = P.catLevel() > 1 ? 8 : 5;
+  if (items.length > keepN + 1) { var rest = items.slice(keepN).reduce(function (a, x) { return a + x.value; }, 0); items = items.slice(0, keepN).concat([{ label: 'Outras', value: rest }]); }
+  w.append(h('h4', {}, 'Para onde foi o dinheiro'), P.catToggle(), P.pie(items, { center: P.brl(f.desp), sub: 'gastos', fmt: function (v) { return P.brl(v); } }));
   /* pizza: receita x despesa x sobra */
   w.append(h('h4', {}, 'Receitas, despesas e sobra'), P.pie([{ label: 'Despesas', value: f.desp, color: '#f59e0b' }, { label: 'Sobra', value: Math.max(0, f.rec - f.desp), color: '#22c55e' }, { label: 'Cofrinho do mês', value: P.txv().filter(function (t) { return t.type === 'guardar' && P.monthOf(t.date) === m; }).reduce(function (a, t) { return a + Number(t.amount); }, 0), color: '#a78bfa' }], { center: P.brl(f.rec), sub: 'recebido', fmt: function (v) { return P.brl(v); } }));
   /* linha: gasto diário */

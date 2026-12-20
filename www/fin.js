@@ -291,15 +291,14 @@ P.finResults = function (m, f) {
   }
   w.append(h('h4', {}, 'Receitas × despesas (6 meses)'), P.columns(items, { fmt: function (v) { return v >= 1000 ? (v / 1000).toFixed(1).replace('.', ',') + 'k' : P.n0(v); } }), P.legend([[BLUE, 'Receitas'], [AMBER, 'Despesas']]));
   /* ranking por categoria */
-  var byTop = {};
-  ds.forEach(function (t) { var top = t.category_id ? P.catTop(t.category_id) : null, key = top ? top.id : '_'; byTop[key] = byTop[key] || { name: top ? top.name : 'Sem categoria', total: 0, subs: {} }; byTop[key].total += Number(t.amount); var sn = t.category_id && P.cat(t.category_id) && P.cat(t.category_id).parent_id ? P.cat(t.category_id).name : 'Direto'; byTop[key].subs[sn] = (byTop[key].subs[sn] || 0) + Number(t.amount); });
-  var rank = Object.keys(byTop).map(function (k) { return byTop[k]; }).sort(function (a, b) { return b.total - a.total; });
-  w.append(h('h4', {}, 'Maiores gastos por categoria'));
+  var lvl = P.catLevel(), byK = {};
+  ds.forEach(function (t) { var k = t.category_id ? P.catPath(t.category_id, lvl) : 'Sem categoria', top = t.category_id ? P.catTop(t.category_id) : null; byK[k] = byK[k] || { name: k, grupo: top ? top.name : '', total: 0, n: 0 }; byK[k].total += Number(t.amount); byK[k].n++; });
+  var rank = Object.keys(byK).map(function (k) { return byK[k]; }).sort(function (a, b) { return b.total - a.total; });
+  w.append(h('h4', {}, 'Maiores gastos por categoria'), P.catToggle());
   if (!rank.length) w.append(h('p', { class: 'empty' }, 'Sem despesas neste mês.'));
-  w.append(P.pager('rank', rank, function (r) {
-    return (h('div', { class: 'rank' }, h('div', { class: 'ch' }, h('b', {}, r.name), h('span', {}, P.brl(r.total) + ' · ' + Math.round(r.total / f.desp * 100) + '%')), P.bar(r.total / f.desp * 100),
-      Object.keys(r.subs).length > 1 || Object.keys(r.subs)[0] !== 'Direto' ? h('small', { class: 'muted' }, Object.keys(r.subs).sort(function (a, b) { return r.subs[b] - r.subs[a]; }).map(function (s) { return s + ' ' + P.brl(r.subs[s]); }).join(' · ')) : null));
-  }, { size: 6 }));
+  w.append(P.pager('rank-' + lvl, rank, function (r) {
+    return h('div', { class: 'rank' }, h('div', { class: 'ch' }, h('b', {}, r.name), h('span', {}, P.brl(r.total) + ' · ' + Math.round(r.total / f.desp * 100) + '%')), P.bar(r.total / f.desp * 100), h('small', { class: 'muted' }, r.n + (r.n === 1 ? ' lançamento' : ' lançamentos')));
+  }, { size: lvl > 1 ? 10 : 6 }));
   w.append(P.legend([[BLUE, 'Participação na despesa total do período']]));
   /* extrato */
   w.append(h('h4', {}, 'Extrato: ' + f.rng.label));

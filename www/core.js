@@ -113,6 +113,15 @@ P.cat = function (id) { return S.cats.find(function (c) { return c.id === id; })
 P.catName = function (id) { var c = P.cat(id); if (!c) return 'Sem categoria'; var n = c.name, g = 0; while (c.parent_id && P.cat(c.parent_id) && g++ < 6) { c = P.cat(c.parent_id); n = c.name + ' → ' + n; } return n; };
 P.catTop = function (id) { var c = P.cat(id); while (c && c.parent_id && P.cat(c.parent_id)) c = P.cat(c.parent_id); return c; };
 P.catKids = function (pid) { return S.cats.filter(function (c) { return (c.parent_id || null) === pid; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); };
+/* nível de detalhe dos gráficos: 1 = grupos, 2 = subgrupos, 9 = detalhado */
+P.catLevel = function () { var v = P.st.catlvl; if (!v) { try { v = Number(localStorage.getItem('pulso_catlvl')) || 0; } catch (e) { v = 0; } } return v || 1; };
+P.catPath = function (id, lvl) { var c = P.cat(id); if (!c) return 'Sem categoria'; var arr = [], g = 0; while (c && g++ < 8) { arr.unshift(c.name); c = c.parent_id && P.cat(c.parent_id); } return arr.slice(0, lvl).join(' → '); };
+P.catToggle = function () {
+  var cur = P.catLevel();
+  return h('div', { class: 'chips small', style: 'margin:6px 0' }, h('small', { class: 'muted' }, 'Ver por:'), [[1, 'Grupos'], [2, 'Subgrupos'], [9, 'Detalhado']].map(function (o) {
+    return h('button', { class: 'chip' + (cur === o[0] ? ' on' : ''), type: 'button', onclick: function () { P.st.catlvl = o[0]; try { localStorage.setItem('pulso_catlvl', String(o[0])); } catch (e) { /* ok */ } P.renderApp(true); } }, o[1]);
+  }));
+};
 P.catOpts = function (kind, withNone) {
   var out = withNone ? [['', 'Sem categoria']] : [];
   function walk(pid, depth) { P.catKids(pid).forEach(function (c) { if (depth === 0 && kind && c.kind !== kind) return; out.push([c.id, P.catName(c.id)]); if (depth < 5) walk(c.id, depth + 1); }); }
