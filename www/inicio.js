@@ -62,10 +62,10 @@ P.billsCard = function (m) {
   if (!items.length) c1.append(h('p', { class: 'empty' }, 'Cadastre seus salários e contas fixas.'), h('button', { class: 'btn tonal wide', type: 'button', onclick: function () { P.billsModal(); } }, 'Cadastrar contas e salários'));
   else c1.append(P.pager('bills-' + m, items, function (it) {
     var sal = it.bill.kind === 'salario';
-    return h('div', { class: 'brow' + (it.paid ? ' done' : '') },
+    return h('div', { class: 'brow' + (it.paid ? ' done' : ' tbc') },
       h('button', { class: 'chk' + (it.paid ? ' on' : ''), type: 'button', 'aria-label': it.paid ? 'Desfazer' : (sal ? 'Marcar recebido' : 'Marcar pago'), onclick: async function () { try { await P.togglePaid(it, m); P.renderApp(true); } catch (x) { /* erro já mostrado */ } } }, it.paid ? P.ico('check', 14) : null),
       h('button', { class: 'btx', type: 'button', onclick: function () { P.editBillMonth(it, m); } }, h('b', {}, it.bill.name), h('small', { class: 'muted' }, 'dia ' + it.day + ' · ' + P.brl(it.amount))),
-      h('span', { class: 'tag ' + (it.paid ? 'ok' : 'warn') }, it.paid ? (sal ? 'Recebido' : 'Pago') : 'Pendente'));
+      h('span', { class: 'tag ' + (it.paid ? 'ok' : 'warn') }, it.paid ? (sal ? 'Recebido' : 'Pago') : 'A confirmar'));
   }, { size: 6 }));
   return c1;
 };

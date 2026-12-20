@@ -218,3 +218,6 @@ html,body{overscroll-behavior-y:contain}
 /* botão flutuante sempre acima do menu inferior (altura medida via JS) */
 .fab{bottom:calc(var(--navh,84px) + 12px)!important}
 .stickybar{bottom:calc(var(--navh,78px) + 4px)}
+
+.brow.tbc{border-left:3px solid var(--amber);background:#f59e0b0f;border-radius:10px;padding-left:8px}
+.estbox{margin-top:10px;padding:10px;border:1px dashed #f59e0b88;border-radius:12px;background:#f59e0b0f;display:flex;flex-direction:column;gap:4px;align-items:flex-start}.estv{font-size:22px;font-weight:700}
