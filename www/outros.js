@@ -96,7 +96,7 @@ P.billsModal = function () {
 
 /* ---------- categorias ---------- */
 P.catForm = function (c, parent, after) {
-  var tops = [['', 'Categoria principal']].concat(S.cats.filter(function (x) { return !x.parent_id && (!c || x.id !== c.id); }).map(function (x) { return [x.id, 'Dentro de: ' + x.name]; }));
+  var tops = [['', 'Categoria principal']].concat(P.catOpts().filter(function (x) { if (!c) return true; var k = P.cat(x[0]), g = 0; while (k && g++ < 8) { if (k.id === c.id) return false; k = k.parent_id && P.cat(k.parent_id); } return true; }).map(function (x) { return [x[0], 'Dentro de: ' + x[1]]; }));
   P.sheet(c ? 'Editar categoria' : 'Nova categoria', [
     { k: 'name', label: 'Nome', value: c ? c.name : '', req: 1, max: 40 }, { k: 'parent', label: 'Posição', type: 'select', options: tops, value: c ? c.parent_id || '' : parent || '' },
     { k: 'kind', label: 'Tipo', type: 'select', options: [['despesa', 'Despesa'], ['receita', 'Receita']], value: c ? c.kind : 'despesa' }],
@@ -108,12 +108,12 @@ P.catForm = function (c, parent, after) {
 };
 P.catsModal = function () {
   P.panel('Categorias', function (paint) {
-    var tops = S.cats.filter(function (c) { return !c.parent_id; }).sort(function (a, b) { return a.name.localeCompare(b.name); }), w = h('div', {}), rows = [];
+    var w = h('div', {}), rows = [];
     w.append(h('p', { class: 'muted' }, 'Categorias com subcategorias (ex.: Alimentação → iFood).'));
-    tops.forEach(function (p) { rows.push({ c: p, top: true }); S.cats.filter(function (c) { return c.parent_id === p.id; }).sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (c) { rows.push({ c: c }); }); });
+    (function walk(pid, d) { P.catKids(pid).forEach(function (c) { rows.push({ c: c, top: d === 0, d: d }); if (d < 5) walk(c.id, d + 1); }); })(null, 0);
     w.append(P.pager('cats-list', rows, function (r) {
       if (r.top) return P.row('tag', r.c.name, r.c.kind === 'receita' ? 'Receita' : 'Despesa', function () { P.catForm(r.c, null, paint); }, h('button', { class: 'ib', type: 'button', 'aria-label': 'Nova subcategoria', onclick: function (e) { e.stopPropagation(); P.catForm(null, r.c.id, paint); } }, P.ico('plus', 16)));
-      return h('div', { class: 'sub' }, P.row('r', r.c.name, '', function () { P.catForm(r.c, null, paint); }));
+      return h('div', { class: 'sub', style: 'margin-left:' + ((r.d - 1) * 14) + 'px' }, P.row('r', r.c.name, '', function () { P.catForm(r.c, null, paint); }, h('button', { class: 'ib', type: 'button', 'aria-label': 'Nova subcategoria', onclick: function (e) { e.stopPropagation(); P.catForm(null, r.c.id, paint); } }, P.ico('plus', 16))));
     }, { size: 9 }));
     w.append(h('div', { class: 'actions' }, h('button', { class: 'btn grad', type: 'button', onclick: function () { P.catForm(null, null, paint); } }, P.ico('plus', 18), 'Nova categoria')));
     return w;

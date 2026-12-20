@@ -110,14 +110,13 @@ P.load = async function () {
   S.prefs = p.data;
 };
 P.cat = function (id) { return S.cats.find(function (c) { return c.id === id; }); };
-P.catName = function (id) { var c = P.cat(id); if (!c) return 'Sem categoria'; var p = c.parent_id && P.cat(c.parent_id); return p ? p.name + ' → ' + c.name : c.name; };
+P.catName = function (id) { var c = P.cat(id); if (!c) return 'Sem categoria'; var n = c.name, g = 0; while (c.parent_id && P.cat(c.parent_id) && g++ < 6) { c = P.cat(c.parent_id); n = c.name + ' → ' + n; } return n; };
 P.catTop = function (id) { var c = P.cat(id); while (c && c.parent_id && P.cat(c.parent_id)) c = P.cat(c.parent_id); return c; };
+P.catKids = function (pid) { return S.cats.filter(function (c) { return (c.parent_id || null) === pid; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); };
 P.catOpts = function (kind, withNone) {
   var out = withNone ? [['', 'Sem categoria']] : [];
-  S.cats.filter(function (c) { return !c.parent_id && (!kind || c.kind === kind); }).sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (p) {
-    out.push([p.id, p.name]);
-    S.cats.filter(function (c) { return c.parent_id === p.id; }).sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (c) { out.push([c.id, p.name + ' → ' + c.name]); });
-  });
+  function walk(pid, depth) { P.catKids(pid).forEach(function (c) { if (depth === 0 && kind && c.kind !== kind) return; out.push([c.id, P.catName(c.id)]); if (depth < 5) walk(c.id, depth + 1); }); }
+  walk(null, 0);
   return out;
 };
 var DEF_CATS = [
