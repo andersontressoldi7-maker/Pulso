@@ -81,7 +81,7 @@ P.alerts = function () {
     else if (diff <= 3) push('warn', i.bill.name + ' vence ' + (diff === 0 ? 'hoje' : 'em ' + diff + (diff === 1 ? ' dia' : ' dias')) + ' · ' + P.brl(i.amount), 'fin');
   });
   var f = P.fin(m, { from: m + '-01', to: m + '-' + P.pad(P.daysIn(m)), label: 'Mês', cycle: null });
-  if (f.projRes < 0) push('bad', 'Projeção do mês no vermelho: ' + P.brl(f.projRes), 'fin');
+  if (f.projRes < 0) push('bad', 'Mês estimado no vermelho: ' + P.brl(f.projRes), 'fin');
   if (f.rec > 0 && f.desp / f.rec > 0.9) push('warn', Math.round(f.desp / f.rec * 100) + '% da receita do mês já foi gasta', 'fin');
   var kc = S.meals.filter(function (x) { return x.date === today; }).reduce(function (a, x) { return a + Number(x.kcal); }, 0);
   if (kc > pr.kcal_goal) push('warn', 'Calorias de hoje acima da meta (' + P.n0(kc) + ' de ' + P.n0(pr.kcal_goal) + ' kcal)', 'food');
@@ -137,7 +137,7 @@ P.inicioResults = function (day, m) {
   var gm = S.gym.filter(function (g) { return g.status === 'presente' && P.monthOf(g.date) === m; }).length;
   var f = P.fin(m, { from: m + '-01', to: m + '-' + P.pad(P.daysIn(m)), label: 'Mês', cycle: null });
   w.append(h('div', { class: 'rings' }, P.ring(rp, 'Rotina', rd + '/' + rs.length, '#2563eb'), P.ring(water / pr.water_goal * 100, 'Água', P.n0(water) + ' ml', '#38bdf8'), P.ring(kcal / pr.kcal_goal * 100, 'Calorias', P.n0(kcal) + ' kcal', kcal > pr.kcal_goal ? '#f59e0b' : '#22c55e'), P.ring(gm / pr.gym_goal * 100, 'Treinos', gm + '/' + pr.gym_goal, '#a78bfa')));
-  w.append(P.balToggle(f), h('div', { class: 'grid2' }, P.stat('Saldo ' + P.fv(f).tag, P.brl(P.fv(f).saldo), P.fv(f).saldo >= 0 ? 'pos' : 'neg'), P.stat('Projeção do mês', (f.projRes >= 0 ? '+' : '−') + P.brl(Math.abs(f.projRes)), f.projRes >= 0 ? 'pos' : 'neg'),
+  w.append(P.balToggle(f), h('div', { class: 'grid2' }, P.stat('Saldo ' + P.fv(f).tag, P.brl(P.fv(f).saldo), P.fv(f).saldo >= 0 ? 'pos' : 'neg'), P.stat('Resultado (' + P.fv(f).tag + ')', (P.fv(f).res >= 0 ? '+' : '−') + P.brl(Math.abs(P.fv(f).res)), P.fv(f).res >= 0 ? 'pos' : 'neg'),
     P.stat('Receitas (' + P.fv(f).tag + ')', P.brl(P.fv(f).rec), 'pos'), P.stat('Despesas (' + P.fv(f).tag + ')', P.brl(P.fv(f).desp), 'neg'), P.stat('Cofrinho', P.brl(f.cofrinho)), P.stat('Contas a pagar', P.brl(f.pDesp))));
   /* pizza: gastos por categoria */
   var by = {}; P.expand(P.txv()).forEach(function (t) { if (t.type === 'despesa' && P.monthOf(t.date) === m) { var k = t.category_id ? P.catPath(t.category_id, P.catLevel()) : 'Sem categoria'; by[k] = (by[k] || 0) + Number(t.amount); } });

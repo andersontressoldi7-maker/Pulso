@@ -198,10 +198,6 @@ P.views.fin = function () {
   c.append(h('div', { class: 'grid3' }, P.stat('Receitas (' + fv.tag + ')', P.brl(fv.rec), 'pos'), P.stat('Despesas (' + fv.tag + ')', P.brl(fv.desp), 'neg'), P.stat('Resultado (' + fv.tag + ')', sign(fv.res), fv.res >= 0 ? 'pos' : 'neg')),
     P.bar(pct, pct > 90 ? 'red' : ''), h('small', { class: 'muted' }, fv.rec ? Math.round(pct) + '% da receita (' + fv.tag + ') gasta' : 'Sem receitas lançadas neste mês'));
   root.append(c);
-  var ok = f.projRes >= 0;
-  root.append(P.card('', h('div', { class: 'ch' }, h('div', {}, h('b', {}, 'Projeção: ' + rg.label), h('small', { class: 'muted' }, 'Com o que ainda está pendente em contas e salários neste período'))),
-    h('div', { class: 'big ' + (ok ? 'pos' : 'neg') }, sign(f.projRes), h('span', { class: 'tag ' + (ok ? 'ok' : 'bad') }, ok ? 'No azul' : 'No vermelho')),
-    h('div', { class: 'grid3' }, P.stat('Gasto projetado', P.brl(f.projDesp)), P.stat('Receita projetada', P.brl(f.projRec)), P.stat('Saldo no fim', P.brl(f.projSaldo)))));
   root.append(P.card('', h('div', { class: 'ch' }, h('span', { class: 'lic' }, P.ico('pig', 18)), h('div', { class: 'grow' }, h('b', {}, 'Cofrinho (separado, não entra no saldo)'), h('small', { class: 'muted' }, P.brl(f.cofrinho) + ' guardados'))),
     h('div', { class: 'actions row' }, h('button', { class: 'btn tonal', type: 'button', onclick: function () { P.pigForm('guardar'); } }, 'Guardar'), h('button', { class: 'btn out', type: 'button', onclick: function () { P.pigForm('resgatar'); } }, 'Resgatar'))));
   root.append(P.card('', h('div', { class: 'ch' }, h('div', { class: 'grow' }, h('b', {}, 'Saldo diferente do real?'), h('small', { class: 'muted' }, 'Gera um lançamento de verificação')), h('button', { class: 'btn out sm', type: 'button', onclick: function () { P.adjustForm(); } }, 'Ajustar saldo'))));
