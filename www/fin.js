@@ -53,7 +53,7 @@ P.fin = function (m, rng) {
   tx.forEach(function (t) {
     var a = Number(t.amount);
     if (t.type === 'receita') saldo += a; else if (t.type === 'despesa') saldo -= a; else if (t.type === 'ajuste') saldo += a;
-    else if (t.type === 'guardar') { saldo -= a; guardado += a; } else if (t.type === 'resgatar') { saldo += a; guardado -= a; }
+    else if (t.type === 'guardar') { guardado += a; } else if (t.type === 'resgatar') { guardado -= a; }
     if (t.date >= rng.from && t.date <= rng.to) { if (t.type === 'receita') rec += a; else if (t.type === 'despesa') desp += a; else if (t.type === 'ajuste') aj += a; }
   });
   var pe = P.pendingIn(rng.from, rng.to), pRec = pe.pRec, pDesp = pe.pDesp;
@@ -202,7 +202,7 @@ P.views.fin = function () {
   root.append(P.card('', h('div', { class: 'ch' }, h('div', {}, h('b', {}, 'Projeção: ' + rg.label), h('small', { class: 'muted' }, 'Com o que ainda está pendente em contas e salários neste período'))),
     h('div', { class: 'big ' + (ok ? 'pos' : 'neg') }, sign(f.projRes), h('span', { class: 'tag ' + (ok ? 'ok' : 'bad') }, ok ? 'No azul' : 'No vermelho')),
     h('div', { class: 'grid3' }, P.stat('Gasto projetado', P.brl(f.projDesp)), P.stat('Receita projetada', P.brl(f.projRec)), P.stat('Saldo no fim', P.brl(f.projSaldo)))));
-  root.append(P.card('', h('div', { class: 'ch' }, h('span', { class: 'lic' }, P.ico('pig', 18)), h('div', { class: 'grow' }, h('b', {}, 'Cofrinho (isolado do saldo)'), h('small', { class: 'muted' }, P.brl(f.cofrinho) + ' guardados'))),
+  root.append(P.card('', h('div', { class: 'ch' }, h('span', { class: 'lic' }, P.ico('pig', 18)), h('div', { class: 'grow' }, h('b', {}, 'Cofrinho (separado, não entra no saldo)'), h('small', { class: 'muted' }, P.brl(f.cofrinho) + ' guardados'))),
     h('div', { class: 'actions row' }, h('button', { class: 'btn tonal', type: 'button', onclick: function () { P.pigForm('guardar'); } }, 'Guardar'), h('button', { class: 'btn out', type: 'button', onclick: function () { P.pigForm('resgatar'); } }, 'Resgatar'))));
   root.append(P.card('', h('div', { class: 'ch' }, h('div', { class: 'grow' }, h('b', {}, 'Saldo diferente do real?'), h('small', { class: 'muted' }, 'Gera um lançamento de verificação')), h('button', { class: 'btn out sm', type: 'button', onclick: function () { P.adjustForm(); } }, 'Ajustar saldo'))));
   root.append(P.billsCard(m));
