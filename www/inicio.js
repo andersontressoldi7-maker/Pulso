@@ -140,7 +140,7 @@ P.inicioResults = function (day, m) {
   w.append(h('div', { class: 'grid2' }, P.stat('Saldo livre', P.brl(f.saldo), f.saldo >= 0 ? 'pos' : 'neg'), P.stat('Projeção do mês', (f.projRes >= 0 ? '+' : '−') + P.brl(Math.abs(f.projRes)), f.projRes >= 0 ? 'pos' : 'neg'),
     P.stat('Receitas do mês', P.brl(f.rec), 'pos'), P.stat('Despesas do mês', P.brl(f.desp), 'neg'), P.stat('Cofrinho', P.brl(f.cofrinho)), P.stat('Contas a pagar', P.brl(f.pDesp))));
   /* pizza: gastos por categoria */
-  var by = {}; P.txv().forEach(function (t) { if (t.type === 'despesa' && P.monthOf(t.date) === m) { var k = t.category_id ? P.catPath(t.category_id, P.catLevel()) : 'Sem categoria'; by[k] = (by[k] || 0) + Number(t.amount); } });
+  var by = {}; P.expand(P.txv()).forEach(function (t) { if (t.type === 'despesa' && P.monthOf(t.date) === m) { var k = t.category_id ? P.catPath(t.category_id, P.catLevel()) : 'Sem categoria'; by[k] = (by[k] || 0) + Number(t.amount); } });
   var items = Object.keys(by).map(function (k) { return { label: k, value: by[k] }; }).sort(function (a, b) { return b.value - a.value; });
   var keepN = P.catLevel() > 1 ? 8 : 5;
   if (items.length > keepN + 1) { var rest = items.slice(keepN).reduce(function (a, x) { return a + x.value; }, 0); items = items.slice(0, keepN).concat([{ label: 'Outras', value: rest }]); }

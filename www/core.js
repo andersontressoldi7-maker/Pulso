@@ -75,10 +75,10 @@ P.ico = function (n, size) {
 };
 
 /* ---------- estado e banco ---------- */
-var TBL = { cats: 'pulso_categories', bills: 'pulso_bills', bst: 'pulso_bill_status', tx: 'pulso_tx', routine: 'pulso_routine', rlog: 'pulso_routine_log', gym: 'pulso_gym', shifts: 'pulso_shifts', meals: 'pulso_meals', water: 'pulso_water', goals: 'pulso_goals', tasks: 'pulso_tasks', cycles: 'pulso_cycles' };
+var TBL = { cats: 'pulso_categories', bills: 'pulso_bills', bst: 'pulso_bill_status', tx: 'pulso_tx', routine: 'pulso_routine', rlog: 'pulso_routine_log', gym: 'pulso_gym', shifts: 'pulso_shifts', meals: 'pulso_meals', water: 'pulso_water', goals: 'pulso_goals', tasks: 'pulso_tasks', cycles: 'pulso_cycles', items: 'pulso_tx_items' };
 P.TBL = TBL;
 P.sb = null; P.user = null;
-P.S = { prefs: null, cats: [], bills: [], bst: [], tx: [], routine: [], rlog: [], gym: [], shifts: [], meals: [], water: [], goals: [], tasks: [], cycles: [] };
+P.S = { prefs: null, cats: [], bills: [], bst: [], tx: [], routine: [], rlog: [], gym: [], shifts: [], meals: [], water: [], goals: [], tasks: [], cycles: [], items: [] };
 P.st = { tab: 'inicio', day: P.today(), month: P.monthOf(P.today()), open: {} };
 var S = P.S;
 
@@ -114,6 +114,19 @@ P.catName = function (id) { var c = P.cat(id); if (!c) return 'Sem categoria'; v
 P.catTop = function (id) { var c = P.cat(id); while (c && c.parent_id && P.cat(c.parent_id)) c = P.cat(c.parent_id); return c; };
 P.catKids = function (pid) { return S.cats.filter(function (c) { return (c.parent_id || null) === pid; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); };
 /* nível de detalhe dos gráficos: 1 = grupos, 2 = subgrupos, 9 = detalhado */
+/* detalhe de lançamentos (ex.: compras de uma fatura): substitui o lançamento pelos itens, sem mudar os totais */
+P.itemsOf = function (id) { return S.items.filter(function (i) { return i.tx_id === id; }); };
+P.expand = function (list) {
+  var out = [];
+  list.forEach(function (t) {
+    var its = P.itemsOf(t.id);
+    if (!its.length) { out.push(t); return; }
+    var sum = 0; its.forEach(function (i) { sum += Number(i.amount); out.push({ id: i.id, date: t.date, amount: i.amount, type: t.type, category_id: i.category_id, note: i.note, status: t.status, created_at: t.created_at, _item: true }); });
+    var rest = Math.round((Number(t.amount) - sum) * 100) / 100;
+    if (Math.abs(rest) >= 0.01) out.push({ id: t.id + '-r', date: t.date, amount: rest, type: t.type, category_id: t.category_id, note: t.note, status: t.status, created_at: t.created_at, _item: true });
+  });
+  return out;
+};
 P.catLevel = function () { var v = P.st.catlvl; if (!v) { try { v = Number(localStorage.getItem('pulso_catlvl')) || 0; } catch (e) { v = 0; } } return v || 1; };
 P.catPath = function (id, lvl) { var c = P.cat(id); if (!c) return 'Sem categoria'; var arr = [], g = 0; while (c && g++ < 8) { arr.unshift(c.name); c = c.parent_id && P.cat(c.parent_id); } return arr.slice(0, lvl).join(' → '); };
 P.catToggle = function () {
@@ -289,7 +302,7 @@ var CK = function () { return 'pulso_cache_' + (P.user ? P.user.id : ''); };
 P.cacheSave = function () { clearTimeout(P._ct); P._ct = setTimeout(function () { try { localStorage.setItem(CK(), JSON.stringify(P.S)); } catch (e) { /* cheio */ } }, 600); };
 P.cacheLoad = function () { try { var j = JSON.parse(localStorage.getItem(CK()) || 'null'); if (j && j.prefs) { Object.keys(j).forEach(function (k) { P.S[k] = j[k]; }); return true; } } catch (e) { /* ignora */ } return false; };
 P.cacheClear = function () { try { localStorage.removeItem(CK()); } catch (e) { /* ok */ } };
-var TABKEYS = { inicio: ['tx', 'bills', 'bst', 'routine', 'rlog', 'tasks', 'gym', 'meals', 'water', 'goals'], fin: ['tx', 'bills', 'bst', 'cats', 'cycles'], gym: ['gym'], food: ['meals', 'water', 'shifts'], outros: ['goals', 'routine', 'cats', 'bills', 'cycles', 'shifts', 'tasks', 'tx'] };
+var TABKEYS = { inicio: ['tx', 'items', 'bills', 'bst', 'routine', 'rlog', 'tasks', 'gym', 'meals', 'water', 'goals'], fin: ['tx', 'items', 'bills', 'bst', 'cats', 'cycles'], gym: ['gym'], food: ['meals', 'water', 'shifts'], outros: ['goals', 'routine', 'cats', 'bills', 'cycles', 'shifts', 'tasks', 'tx', 'items'] };
 var lastRef = {};
 P.refreshTab = async function (tab, force) {
   var now = Date.now(); if (!force && lastRef[tab] && now - lastRef[tab] < 30000) return; lastRef[tab] = now;

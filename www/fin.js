@@ -264,9 +264,18 @@ P.txCard = function (rg) {
 P.txRow = function (t) {
   var neg = t.type === 'despesa' || t.type === 'guardar' || (t.type === 'ajuste' && Number(t.amount) < 0);
   var title = t.type === 'ajuste' ? 'Ajuste de saldo' : t.type === 'guardar' ? 'Cofrinho: guardar' : t.type === 'resgatar' ? 'Cofrinho: resgatar' : (t.note || P.catName(t.category_id));
-  return h('button', { class: 'lrow', type: 'button', onclick: function () { if (t.type === 'receita' || t.type === 'despesa') P.txForm(t); else P.toast(t.note); } },
-    h('span', { class: 'ltx' }, h('b', {}, title), h('small', { class: 'muted' }, t.date.split('-').reverse().slice(0, 2).join('/') + ' · ' + P.catName(t.category_id) + (t.status === 'revisar' ? ' · revisar' : ''))),
+  return h('button', { class: 'lrow', type: 'button', onclick: function () { if (P.itemsOf(t.id).length) P.txItems(t); else if (t.type === 'receita' || t.type === 'despesa') P.txForm(t); else P.toast(t.note); } },
+    h('span', { class: 'ltx' }, h('b', {}, title), h('small', { class: 'muted' }, t.date.split('-').reverse().slice(0, 2).join('/') + ' · ' + P.catName(t.category_id) + (t.status === 'revisar' ? ' · revisar' : '') + (P.itemsOf(t.id).length ? ' · ' + P.itemsOf(t.id).length + ' itens' : ''))),
     h('span', { class: 'amt ' + (neg ? 'neg' : 'pos') }, (neg ? '−' : '+') + P.brl(Math.abs(Number(t.amount)))));
+};
+P.txItems = function (t) {
+  P.panel(t.note || P.catName(t.category_id), function () {
+    var w = h('div', {}), its = P.itemsOf(t.id).sort(function (a, b) { return Number(b.amount) - Number(a.amount); });
+    w.append(h('p', { class: 'muted' }, 'Total ' + P.brl(Number(t.amount)) + ' · ' + its.length + ' itens (já contados no total acima)'));
+    its.forEach(function (i) { w.append(h('div', { class: 'lrow' }, h('span', { class: 'ltx' }, h('b', {}, i.note || 'Item'), h('small', { class: 'muted' }, P.catName(i.category_id))), h('span', { class: 'amt ' + (Number(i.amount) < 0 ? 'pos' : 'neg') }, (Number(i.amount) < 0 ? '+' : '') + P.brl(Math.abs(Number(i.amount)))))); });
+    w.append(h('div', { class: 'actions' }, h('button', { class: 'btn out', type: 'button', onclick: function () { P.txForm(t); } }, 'Editar lançamento')));
+    return w;
+  });
 };
 P.finResults = function (m, f) {
   var w = h('div', {});
@@ -276,7 +285,7 @@ P.finResults = function (m, f) {
     w.append(h('small', { class: 'muted' }, 'Inclui o que ainda está pendente em cada período.'));
   }
   var tx = P.txv().filter(function (t) { return t.date >= f.rng.from && t.date <= f.rng.to; });
-  var ds = tx.filter(function (t) { return t.type === 'despesa'; }), rs = tx.filter(function (t) { return t.type === 'receita'; });
+  var ds = P.expand(tx.filter(function (t) { return t.type === 'despesa'; })), rs = tx.filter(function (t) { return t.type === 'receita'; });
   var today = P.today(), tot = Math.round((P.parse(f.rng.to) - P.parse(f.rng.from)) / 864e5) + 1, elapsed = today < f.rng.from ? 1 : today > f.rng.to ? tot : Math.round((P.parse(today) - P.parse(f.rng.from)) / 864e5) + 1;
   var maxD = ds.reduce(function (a, t) { return Math.max(a, Number(t.amount)); }, 0);
   w.append(h('div', { class: 'grid2' }, P.stat('Fechamento (receitas − despesas)', sign(f.rec - f.desp)), P.stat('Gasto médio por dia', P.brl(f.desp / Math.max(1, elapsed))), P.stat('Maior gasto', P.brl(maxD)),

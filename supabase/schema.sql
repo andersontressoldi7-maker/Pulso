@@ -147,3 +147,17 @@ create policy own_pulso_cycles on public.pulso_cycles for all using (user_id = (
 -- parcelas: janela de meses em que a conta existe
 alter table public.pulso_bills add column if not exists start_month text check (start_month is null or start_month ~ '^[0-9]{4}-[0-9]{2}$');
 alter table public.pulso_bills add column if not exists end_month text check (end_month is null or end_month ~ '^[0-9]{4}-[0-9]{2}$');
+
+-- detalhe de lançamentos (itens de uma fatura, etc.)
+create table if not exists public.pulso_tx_items (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  tx_id uuid not null references public.pulso_tx(id) on delete cascade,
+  date date, amount numeric not null,
+  category_id uuid references public.pulso_categories(id) on delete set null,
+  note text not null default '' check (char_length(note) <= 200),
+  created_at timestamptz not null default now()
+);
+create index if not exists pulso_tx_items_tx on public.pulso_tx_items(tx_id);
+alter table public.pulso_tx_items enable row level security;
+do $$ begin create policy "tx_items_own" on public.pulso_tx_items for all using (auth.uid() = user_id) with check (auth.uid() = user_id); exception when duplicate_object then null; end $$;
