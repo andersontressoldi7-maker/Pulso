@@ -108,7 +108,7 @@ P.adjustForm = function () {
 };
 P.pigForm = function (mode) {
   var f0 = P.fin(P.st.month), res = mode === 'resgatar';
-  var f = P.sheet(res ? 'Resgatar do cofrinho' : 'Guardar no cofrinho', [{ k: 'v', label: 'Valor (R$)', type: 'number', req: 1, hint: res ? 'Guardado: ' + P.brl(f0.cofrinho) : 'Sai do saldo livre: ' + P.brl(f0.saldo) }],
+  var f = P.sheet(res ? 'Resgatar do cofrinho' : 'Guardar no cofrinho', [{ k: 'v', label: 'Valor (R$)', type: 'number', req: 1, hint: res ? 'Guardado: ' + P.brl(f0.cofrinho) : 'Controle à parte: não mexe no saldo.' }],
     async function (v) {
       var a = P.num(v.v);
       if (a <= 0) { P.toast('Informe um valor maior que zero.'); throw new Error('x'); }

@@ -112,7 +112,7 @@ async function chamar(uid: string, nome: string, a: any): Promise<string> {
     case "registrar_ajuste_saldo": {
       const alvo = num(a.saldo_apurado); if (!Number.isFinite(alvo)) throw new Error("saldo_apurado inválido.");
       const { data: tx } = await sb.from("pulso_tx").select("type,amount,status").eq("user_id", uid).neq("status", "exclusao_pendente");
-      let saldo = 0; for (const t of tx || []) { const v = Number(t.amount); if (t.type === "receita" || t.type === "resgatar") saldo += v; else if (t.type === "despesa" || t.type === "guardar") saldo -= v; else if (t.type === "ajuste") saldo += v; }
+      let saldo = 0; for (const t of tx || []) { const v = Number(t.amount); if (t.type === "receita") saldo += v; else if (t.type === "despesa") saldo -= v; else if (t.type === "ajuste") saldo += v; }
       const dif = Math.round((alvo - saldo) * 100) / 100;
       if (dif === 0) return `Saldo já confere: ${brl(alvo)}. Nenhum ajuste criado.`;
       const { error } = await sb.from("pulso_tx").insert({ user_id: uid, date: data(a.data), amount: dif, type: "ajuste", note: String(a.motivo || "Ajuste de saldo").slice(0, 200), origin: "mcp" });
