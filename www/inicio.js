@@ -136,7 +136,7 @@ P.inicioResults = function (day, m) {
   var kcal = S.meals.filter(function (x) { return x.date === day; }).reduce(function (a, x) { return a + Number(x.kcal); }, 0);
   var gm = S.gym.filter(function (g) { return g.status === 'presente' && P.monthOf(g.date) === m; }).length;
   var f = P.fin(m, { from: m + '-01', to: m + '-' + P.pad(P.daysIn(m)), label: 'Mês', cycle: null });
-  w.append(h('div', { class: 'rings' }, P.ring(rp, 'Rotina', rd + '/' + rs.length, '#2563eb'), P.ring(water / pr.water_goal * 100, 'Água', P.n0(water) + ' ml', '#38bdf8'), P.ring(kcal / pr.kcal_goal * 100, 'Calorias', P.n0(kcal) + ' kcal', kcal > pr.kcal_goal ? '#f59e0b' : '#22c55e'), P.ring(gm / pr.gym_goal * 100, 'Treinos', gm + '/' + pr.gym_goal, '#a78bfa')));
+  w.append(h('div', { class: 'rings' }, P.ring(rp, 'Rotina', rd + '/' + rs.length, '#2563eb'), P.ring(water / pr.water_goal * 100, 'Água', P.n0(water) + ' ml', '#38bdf8'), P.ring(kcal / pr.kcal_goal * 100, 'Calorias', P.n0(kcal) + ' kcal', kcal > pr.kcal_goal ? '#ef4444' : '#22c55e'), P.ring(gm / pr.gym_goal * 100, 'Treinos', gm + '/' + pr.gym_goal, '#a78bfa')));
   w.append(P.balToggle(f), h('div', { class: 'grid2' }, P.stat('Saldo ' + P.fv(f).tag, P.brl(P.fv(f).saldo), P.fv(f).saldo >= 0 ? 'pos' : 'neg'), P.stat('Resultado (' + P.fv(f).tag + ')', (P.fv(f).res >= 0 ? '+' : '−') + P.brl(Math.abs(P.fv(f).res)), P.fv(f).res >= 0 ? 'pos' : 'neg'),
     P.stat('Receitas (' + P.fv(f).tag + ')', P.brl(P.fv(f).rec), 'pos'), P.stat('Despesas (' + P.fv(f).tag + ')', P.brl(P.fv(f).desp), 'neg'), P.stat('Cofrinho', P.brl(f.cofrinho)), P.stat('Contas a pagar', P.brl(f.pDesp))));
   /* pizza: gastos por categoria */

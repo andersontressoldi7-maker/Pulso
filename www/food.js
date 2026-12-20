@@ -31,7 +31,7 @@ P.views.food = function () {
   var ms = dayMeals(day), kc = sum(ms, 'kcal'), pt = sum(ms, 'protein');
   root.append(P.card('', h('div', { class: 'ch' }, h('b', {}, 'Resumo do dia')),
     h('div', { class: 'grid3' }, P.stat('Calorias', P.n0(kc) + ' / ' + P.n0(pr.kcal_goal)), P.stat('Proteínas', P.n0(pt) + ' / ' + P.n0(pr.protein_goal) + ' g'), P.stat('Água', P.n0(dayWater(day)) + ' / ' + P.n0(pr.water_goal) + ' ml')),
-    P.bar(kc / pr.kcal_goal * 100, kc > pr.kcal_goal ? 'amber' : ''), h('small', { class: 'muted' }, kc > pr.kcal_goal ? 'Meta de calorias ultrapassada em ' + P.n0(kc - pr.kcal_goal) + ' kcal' : 'Faltam ' + P.n0(pr.kcal_goal - kc) + ' kcal para a meta')));
+    P.bar(kc / pr.kcal_goal * 100, kc > pr.kcal_goal ? 'red' : 'green'), h('small', { class: 'muted' }, kc > pr.kcal_goal ? 'Meta de calorias ultrapassada em ' + P.n0(kc - pr.kcal_goal) + ' kcal' : 'Faltam ' + P.n0(pr.kcal_goal - kc) + ' kcal para a meta')));
   var shifts = S.shifts.slice().sort(function (a, b) { return a.from_time.localeCompare(b.from_time); }), names = shifts.map(function (s) { return s.name; });
   ms.forEach(function (x) { if (x.shift && names.indexOf(x.shift) < 0) names.push(x.shift); });
   var meta = {}; shifts.forEach(function (s, i) { meta[s.name] = { icon: s.icon || 'clock', from: s.from_time, next: (shifts[i + 1] || {}).from_time }; });
@@ -62,10 +62,10 @@ P.foodResults = function (day) {
   var pr = S.prefs, wrap = h('div', { class: 'resbox' });
   var days = []; for (var i = 6; i >= 0; i--) days.push(P.addDays(day, -i));
   var ms = dayMeals(day), kc = sum(ms, 'kcal'), pt = sum(ms, 'protein'), w = dayWater(day);
-  wrap.append(h('div', { class: 'rings' }, P.ring(kc / pr.kcal_goal * 100, 'Calorias', P.n0(kc) + ' kcal', kc > pr.kcal_goal ? '#f59e0b' : '#22c55e'), P.ring(pt / pr.protein_goal * 100, 'Proteínas', P.n0(pt) + ' g', '#a78bfa'), P.ring(w / pr.water_goal * 100, 'Água', P.n0(w) + ' ml', '#38bdf8')));
+  wrap.append(h('div', { class: 'rings' }, P.ring(kc / pr.kcal_goal * 100, 'Calorias', P.n0(kc) + ' kcal', kc > pr.kcal_goal ? '#ef4444' : '#22c55e'), P.ring(pt / pr.protein_goal * 100, 'Proteínas', P.n0(pt) + ' g', '#a78bfa'), P.ring(w / pr.water_goal * 100, 'Água', P.n0(w) + ' ml', '#38bdf8')));
   var byShift = {}; ms.forEach(function (x) { byShift[x.shift || 'Outras'] = (byShift[x.shift || 'Outras'] || 0) + Number(x.kcal); });
   wrap.append(h('h4', {}, 'Calorias por turno (dia)'), P.pie(Object.keys(byShift).map(function (k) { return { label: k, value: byShift[k] }; }), { center: P.n0(kc), sub: 'kcal', fmt: function (v) { return P.n0(v) + ' kcal'; } }));
-  wrap.append(h('h4', {}, 'Calorias: meta × realizado (7 dias)'), P.columns(days.map(function (d) { var v = sum(dayMeals(d), 'kcal'); return { label: P.DSH[P.parse(d).getDay()], bars: [{ v: v, color: v >= pr.kcal_goal ? 'var(--blue)' : 'var(--amber)' }] }; }), { goal: pr.kcal_goal, goalLabel: P.n0(pr.kcal_goal) + ' kcal' }),
+  wrap.append(h('h4', {}, 'Calorias: meta × realizado (7 dias)'), P.columns(days.map(function (d) { var v = sum(dayMeals(d), 'kcal'); return { label: P.DSH[P.parse(d).getDay()], bars: [{ v: v, color: v > pr.kcal_goal ? 'var(--red)' : 'var(--green)' }] }; }), { goal: pr.kcal_goal, goalLabel: P.n0(pr.kcal_goal) + ' kcal' }),
     P.legend([['var(--blue)', 'Atingiu a meta'], ['var(--amber)', 'Abaixo da meta'], ['var(--red)', 'Linha da meta']]));
   var pts = []; for (var k = 13; k >= 0; k--) { var dd = P.addDays(day, -k); pts.push({ label: dd.slice(8), v: sum(S.meals.filter(function (x) { return x.date === dd; }), 'protein') }); }
   wrap.append(h('h4', {}, 'Proteínas por dia (14 dias)'), P.line(pts, { id: 'prot', goal: pr.protein_goal, goalLabel: P.n0(pr.protein_goal) + ' g' }), P.legend([['var(--cyan)', 'Proteínas'], ['var(--red)', 'Meta']]));
