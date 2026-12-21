@@ -145,6 +145,9 @@ P.inicioResults = function (day, m) {
   var keepN = P.catLevel() > 1 ? 8 : 5;
   if (items.length > keepN + 1) { var rest = items.slice(keepN).reduce(function (a, x) { return a + x.value; }, 0); items = items.slice(0, keepN).concat([{ label: 'Outras', value: rest }]); }
   w.append(h('h4', {}, 'Para onde foi o dinheiro'), P.catToggle(), P.pie(items, { center: P.brl(f.desp), sub: 'gastos', fmt: function (v) { return P.brl(v); } }));
+  /* ranking completo (grupos e subgrupos, do maior para o menor) */
+  var rkList = P.expand(P.txv()).filter(function (t) { return t.type === 'despesa' && P.monthOf(t.date) === m; });
+  w.append(h('h4', {}, 'Ranking de gastos'), h('small', { class: 'muted' }, 'Do que você mais gasta ao que menos gasta. Toque num grupo para ver os subgrupos.'), P.catRanking(rkList, rkList.reduce(function (a, t) { return a + Number(t.amount); }, 0)));
   /* pizza: receita x despesa x sobra */
   w.append(h('h4', {}, 'Receitas, despesas e sobra'), P.pie([{ label: 'Despesas', value: f.desp, color: '#f59e0b' }, { label: 'Sobra', value: Math.max(0, f.rec - f.desp), color: '#22c55e' }, { label: 'Cofrinho do mês', value: P.txv().filter(function (t) { return t.type === 'guardar' && P.monthOf(t.date) === m; }).reduce(function (a, t) { return a + Number(t.amount); }, 0), color: '#a78bfa' }], { center: P.brl(f.rec), sub: 'recebido', fmt: function (v) { return P.brl(v); } }));
   /* linha: gasto diário */

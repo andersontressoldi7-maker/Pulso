@@ -147,6 +147,45 @@ P.catToggle = function () {
     return h('button', { class: 'chip' + (cur === o[0] ? ' on' : ''), type: 'button', onclick: function () { P.st.catlvl = o[0]; try { localStorage.setItem('pulso_catlvl', String(o[0])); } catch (e) { /* ok */ } P.renderApp(true); } }, o[1]);
   }));
 };
+/* Ranking completo de gastos: grupos > subgrupos > detalhes, do que mais gasta ao que menos gasta.
+   Toque num grupo para abrir os subgrupos (também ordenados). */
+P.catRanking = function (list, total) {
+  P.st.rkopen = P.st.rkopen || {};
+  var root = { kids: {}, key: '' };
+  list.forEach(function (t) {
+    var path = [], c = t.category_id ? P.cat(t.category_id) : null, g = 0, a = Number(t.amount);
+    while (c && g++ < 8) { path.unshift(c.name); c = c.parent_id && P.cat(c.parent_id); }
+    if (!path.length) path = ['Sem categoria'];
+    var node = root;
+    path.forEach(function (nm) { node = node.kids[nm] = node.kids[nm] || { name: nm, kids: {}, total: 0, n: 0, own: 0, key: node.key + '/' + nm }; node.total += a; node.n++; });
+    node.own += a;
+  });
+  var sorted = function (n) { return Object.keys(n.kids).map(function (k) { return n.kids[k]; }).sort(function (a, b) { return b.total - a.total; }); };
+  var pct = function (v) { return total > 0 ? v / total * 100 : 0; };
+  var fmtPct = function (v) { var p = pct(v); return (p > 0 && p < 1 ? '<1' : Math.round(p)) + '%'; };
+  var out = [], allKeys = [];
+  function walk(node, depth) {
+    sorted(node).forEach(function (n) {
+      var nk = Object.keys(n.kids).length, open = !!P.st.rkopen[n.key];
+      if (nk) allKeys.push(n.key);
+      out.push(h('button', { class: 'rank rk', type: 'button', style: 'padding-left:' + (depth * 14) + 'px;width:100%;text-align:left;background:none;border:0;color:inherit', onclick: nk ? function () { P.st.rkopen[n.key] = !open; P.renderApp(true); } : null },
+        h('div', { class: 'ch' }, h('b', {}, (nk ? (open ? '▾ ' : '▸ ') : '') + n.name), h('span', {}, P.brl(n.total) + ' · ' + fmtPct(n.total))),
+        P.bar(pct(n.total)),
+        h('small', { class: 'muted' }, n.n + (n.n === 1 ? ' lançamento' : ' lançamentos') + (nk ? ' · ' + nk + (nk === 1 ? ' subgrupo' : ' subgrupos') : ''))));
+      if (open && nk) {
+        if (n.own > 0) out.push(h('div', { class: 'rank', style: 'padding-left:' + ((depth + 1) * 14) + 'px' }, h('div', { class: 'ch' }, h('b', {}, 'Direto em ' + n.name), h('span', {}, P.brl(n.own) + ' · ' + fmtPct(n.own))), P.bar(pct(n.own))));
+        walk(n, depth + 1);
+      }
+    });
+  }
+  walk(root, 0);
+  var w = h('div', {});
+  if (!out.length) { w.append(h('p', { class: 'empty' }, 'Sem despesas neste período.')); return w; }
+  var anyOpen = Object.keys(P.st.rkopen).some(function (k) { return P.st.rkopen[k]; });
+  w.append(h('div', { class: 'chips small', style: 'margin:6px 0' }, h('button', { class: 'chip', type: 'button', onclick: function () { if (anyOpen) P.st.rkopen = {}; else allKeys.forEach(function (k) { P.st.rkopen[k] = true; }); P.renderApp(true); } }, anyOpen ? 'Recolher tudo' : 'Abrir todos os subgrupos')));
+  out.forEach(function (e) { w.append(e); });
+  return w;
+};
 P.catOpts = function (kind, withNone) {
   var out = withNone ? [['', 'Sem categoria']] : [];
   function walk(pid, depth) { P.catKids(pid).forEach(function (c) { if (depth === 0 && kind && c.kind !== kind) return; out.push([c.id, P.catName(c.id)]); if (depth < 5) walk(c.id, depth + 1); }); }
