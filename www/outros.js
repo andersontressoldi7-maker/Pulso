@@ -169,13 +169,32 @@ P.scheduleNotifs = async function (quiet) {
     await ln.schedule({ notifications: list }); return true;
   } catch (e) { return false; }
 };
+/* Respostas Sim/Não das notificações: guardadas primeiro e aplicadas só quando a conta e os dados já carregaram.
+   (Antes a resposta era aplicada na hora da abertura do app, antes dos dados chegarem, e se perdia.) */
+var ACTS = 'pulso_acts';
+function actsGet() { try { return JSON.parse(localStorage.getItem(ACTS) || '[]'); } catch (e) { return []; } }
+function actsSet(a) { try { localStorage.setItem(ACTS, JSON.stringify(a)); } catch (e) { /* ok */ } }
+P.flushActs = async function () {
+  if (P._flushing || !P.dataReady || !P.user) return; P._flushing = true;
+  try {
+    var list = actsGet(), keep = [], did = 0, failed = 0;
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i], r = S.routine.find(function (q) { return q.id === a.routine; });
+      if (!r) continue; // rotina apagada: descarta
+      try { await P.setRoutine(r, a.day, a.done); did++; } catch (e) { failed++; if (Date.now() - a.t < 864e5) keep.push(a); }
+    }
+    actsSet(keep);
+    if (did) { try { P.cacheSave(); } catch (e) { /* ok */ } P.toast(did === 1 ? (list[0].done ? 'Marcado como cumprido.' : 'Marcado como não cumprido.') : did + ' respostas das notificações salvas.'); P.renderApp(true); }
+    else if (failed) P.toast('Não consegui salvar sua resposta agora. Vou tentar de novo.');
+  } finally { P._flushing = false; }
+};
 P.notifListen = function () {
   var ln = LN(); if (!ln || P._nl) return; P._nl = 1;
   ln.addListener('localNotificationActionPerformed', function (ev) {
     var x = (ev.notification && ev.notification.extra) || {};
-    if (x.routine) {
-      var r = S.routine.find(function (q) { return q.id === x.routine; });
-      if (r && (ev.actionId === 'sim' || ev.actionId === 'nao')) P.setRoutine(r, P.today(), ev.actionId === 'sim').then(function () { P.toast(ev.actionId === 'sim' ? 'Marcado como cumprido.' : 'Marcado como não cumprido.'); P.renderApp(); }, function () {});
+    if (x.routine && (ev.actionId === 'sim' || ev.actionId === 'nao')) {
+      var l = actsGet(); l.push({ routine: x.routine, done: ev.actionId === 'sim', day: P.today(), t: Date.now() }); actsSet(l);
+      P.flushActs();
     } else if (x.gasto) { P.st.tab = 'fin'; P.closeAll(); P.renderApp(); P.txForm(null, 'despesa'); }
   });
 };

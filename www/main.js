@@ -79,12 +79,12 @@ async function boot() {
   $('#splash').hidden = false;
   try {
     var cached = P.cacheLoad();
-    if (cached) { P.notifListen(); $('#splash').hidden = true; P.renderApp(); P.load().then(function () { P.cacheSave(); if (!P.st.tab || !document.querySelector('.sheet')) P.renderApp(true); if (P.notifOn()) P.scheduleNotifs(true); }).catch(function () { /* offline: segue com o cache */ }); return; }
+    if (cached) { P.notifListen(); $('#splash').hidden = true; P.renderApp(); P.load().then(function () { P.dataReady = true; P.flushActs(); P.cacheSave(); if (!P.st.tab || !document.querySelector('.sheet')) P.renderApp(true); if (P.notifOn()) P.scheduleNotifs(true); }).catch(function () { /* offline: segue com o cache */ }); return; }
     await P.load();
     if (!P.S.prefs) { await P.seed(); await P.load(); }
-    P.cacheSave();
+    P.cacheSave(); P.dataReady = true;
     P.notifListen(); if (P.notifOn()) P.scheduleNotifs(true);
-    $('#splash').hidden = true; P.renderApp();
+    $('#splash').hidden = true; P.renderApp(); P.flushActs();
   } catch (e) { $('#splash').hidden = true; P.toast(P.errText(e && e.message)); authView(); }
 }
 function init() {
